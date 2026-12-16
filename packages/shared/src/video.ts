@@ -25,7 +25,8 @@ export type VideoStatus = z.infer<typeof videoStatusSchema>;
 
 /** v1 makes 15-second videos only. */
 export const VIDEO_SECONDS = 15;
-export const MIN_CAST = 2;
+/** One person can star alone, so a new user can make a video before any friend joins. */
+export const MIN_CAST = 1;
 export const MAX_CAST = 4;
 /** Raw chat text is capped so one request can't send a whole export to the LLM. */
 export const MAX_INPUT_CHARS = 4000;

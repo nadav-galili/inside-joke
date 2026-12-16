@@ -7,11 +7,12 @@ import {
   type VideoStyle,
 } from '@insidejoke/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, Text, View } from 'react-native';
 import { GenrePoster } from '../../../components/cinema';
 import {
   Avatar,
+  Body,
   Button,
   ErrorText,
   Eyebrow,
@@ -37,6 +38,13 @@ export default function NewVideo() {
   const [cast, setCast] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  // Alone in the cast so far: they're the star, so there's nothing to pick.
+  const onlyFace = group.data?.members.filter((m) => m.hasFace);
+  const soloId = onlyFace?.length === 1 ? onlyFace[0]!.id : null;
+  useEffect(() => {
+    if (soloId) setCast((now) => (now.length === 0 ? [soloId] : now));
+  }, [soloId]);
 
   if (!group.data) return <Loading />;
   const castable = group.data.members.filter((m) => m.hasFace);
@@ -79,9 +87,9 @@ export default function NewVideo() {
       : style === null
         ? 'Pick a genre'
         : castable.length < MIN_CAST
-          ? 'Invite more friends to cast'
+          ? 'Add a selfie to cast'
           : cast.length < MIN_CAST
-            ? `Pick ${MIN_CAST - cast.length} more for the cast`
+            ? 'Pick who stars in it'
             : null;
   const nearLimit = text.length > MAX_INPUT_CHARS * 0.8;
   return (
@@ -175,6 +183,11 @@ export default function NewVideo() {
               );
             })}
           </View>
+          {castable.length === 1 && (
+            <Body small muted>
+              A solo special for now. Invite friends from the group page to star with you.
+            </Body>
+          )}
         </View>
       </Rise>
     </Screen>
