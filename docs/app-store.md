@@ -143,8 +143,9 @@ Paste into App Review Information → Notes:
 > Sign in: use the demo account below (email sign-in; the code is 424242), or Sign in with Apple.
 >
 > The demo account already has a group, "Review Crew": the account's owner and one friend, each
-> with their own selfie. A video needs at least two people, so cast both: open the group, tap New
-> video, paste any short chat, pick a genre, approve the script. The first video is free and arrives in a few minutes
+> with their own selfie. A video can star one to four people, so a new account with only its own
+> selfie can make one too: open the group, tap New video, paste any short chat, pick a genre and
+> the cast, approve the script. The first video is free and arrives in a few minutes
 > with a notification. To test the $4.99 purchase, make a second video and buy it on the script
 > screen (sandbox).
 >

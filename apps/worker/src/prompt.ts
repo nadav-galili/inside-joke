@@ -21,6 +21,7 @@ export function buildVideoPrompt(script: Script, style: VideoStyle): string {
     STYLE_DIRECTIONS[style],
     `Setting: ${script.setting}`,
     `Characters (keep each face exactly as in its reference image):\n${cast}`,
+    'Only these characters are seen up close. Nobody else is a featured person on screen.',
     `Timeline:\n${beats}`,
     'English dialogue. No subtitles, no captions, no on-screen text.',
   ].join('\n\n');
