@@ -40,6 +40,8 @@ test(
     await fill(screen.getByTestId('my-name'), 'Dani');
     await tap(screen.getByTestId('create-group'));
     await expect(screen.getByText('Invite friends to cast')).toBeVisible({ timeout: 20_000 });
+    // With only the user's own selfie, a solo video is already on offer.
+    await expect(screen.getByTestId('make-video')).toBeVisible();
 
     // Two friends join from the web invite page, then the group screen is opened afresh.
     await control('POST', `${userPath(email)}/friends`, { names: ['Ziv', 'Noa'] });

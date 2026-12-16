@@ -77,21 +77,22 @@ export default function Group() {
   }
 
   const castReady = castable.length >= MIN_CAST;
-  const solo = castable.length === 1;
+  // The user's own selfie is the only face so far: a solo video works, and friends make it better.
+  const soloMe = castable.length === 1 && castable[0]!.isMe;
   const meWithoutFace = g.members.some((m) => m.isMe && !m.hasFace);
   const addSelfie = () => router.push('/onboarding/selfie');
   return (
     <Screen
       footer={
         <>
-          {!castReady && (
-            <Body small muted style={{ textAlign: 'center' }}>
-              Someone needs to add a selfie before you can make a video.
-            </Body>
-          )}
-          {solo && (
+          {soloMe && (
             <Body small muted style={{ textAlign: 'center' }}>
               Make a solo one now, or invite friends to star with you.
+            </Body>
+          )}
+          {!castReady && meWithoutFace && (
+            <Body small muted style={{ textAlign: 'center' }}>
+              Add your selfie to star in your first video.
             </Body>
           )}
           {/* Until anyone can be cast, the main action is the one that gets a face in. */}
@@ -103,10 +104,8 @@ export default function Group() {
             />
           ) : meWithoutFace ? (
             <Button title="Add your selfie" onPress={addSelfie} />
-          ) : (
-            <Button title="Invite friends to cast" onPress={invite} />
-          )}
-          {solo && (
+          ) : null}
+          {(soloMe || !castReady) && (
             <Button
               title="Invite friends to cast"
               kind="secondary"
@@ -200,7 +199,7 @@ export default function Group() {
             </View>
           ))}
         </Card>
-        {castReady && !solo && (
+        {castReady && !soloMe && (
           <Button title="Invite friends" kind="secondary" onPress={invite} />
         )}
       </View>

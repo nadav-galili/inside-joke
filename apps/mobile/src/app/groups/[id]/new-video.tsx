@@ -39,15 +39,14 @@ export default function NewVideo() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  // Alone in the cast so far: they're the star, so there's nothing to pick.
-  const onlyFace = group.data?.members.filter((m) => m.hasFace);
-  const soloId = onlyFace?.length === 1 ? onlyFace[0]!.id : null;
+  const castable = group.data?.members.filter((m) => m.hasFace) ?? [];
+  // Only one face so far: they're the star, so there's nothing to pick.
+  const onlyFaceId = castable.length === 1 ? castable[0]!.id : null;
   useEffect(() => {
-    if (soloId) setCast((now) => (now.length === 0 ? [soloId] : now));
-  }, [soloId]);
+    if (onlyFaceId) setCast((now) => (now.length === 0 ? [onlyFaceId] : now));
+  }, [onlyFaceId]);
 
   if (!group.data) return <Loading />;
-  const castable = group.data.members.filter((m) => m.hasFace);
 
   function toggle(memberId: string) {
     setCast((now) =>
@@ -183,7 +182,7 @@ export default function NewVideo() {
               );
             })}
           </View>
-          {castable.length === 1 && (
+          {castable.length === 1 && castable[0]!.isMe && (
             <Body small muted>
               A solo special for now. Invite friends from the group page to star with you.
             </Body>

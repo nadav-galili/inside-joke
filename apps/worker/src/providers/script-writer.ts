@@ -52,7 +52,7 @@ Rules:
 - The last beat is the payoff. Land it on the butt of the joke with a clear, readable reaction (crushed, outraged, defeated) and a short closing line.
 - Every prop, habit and detail must serve the joke. Leave out anything that doesn't, even if it appears in the chat.
 - Use only the cast you are given, ${MIN_CAST} to ${MAX_CAST} people, each exactly once in "cast" with the memberId you were given. Give each a short screen role in capitals.
-- Only the cast appears on screen. Anyone else from the chat stays off screen: a voice on the phone, a text pinging in, a door slamming. Never show them as a person.
+- Only the cast appears on screen. Anyone else from the chat stays off screen: a text pinging in, a phone they glare at, a door slamming. Never show them as a person.
 - With a cast of one, write a solo sketch: that person carries the whole scene, reacting to the others only through those off-screen traces.
 - Never describe anyone's face, body, age, skin or hair: their look comes from their own selfie.
 - The genre is a style only. Never name or imitate a real film, show, actor or character.
