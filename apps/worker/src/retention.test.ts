@@ -107,6 +107,50 @@ describe.skipIf(!testDbUrl)('sweepExpiredData', () => {
     expect(result.takesRemoved).toBe(10);
   });
 
+  it('removes raw takes even when the rest of the bucket looks wrong', async () => {
+    const objects = Object.fromEntries(
+      Array.from({ length: 8 }, () => [`videos/${crypto.randomUUID()}.mp4`, daysAgo(2)]),
+    );
+    const take = `takes/${crypto.randomUUID()}/x.mp4`;
+    const { storage, removed } = fakeBucket({ ...objects, [take]: daysAgo(2) });
+    await expect(sweepExpiredData(db, storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(removed).toEqual([take]);
+  });
+
+  it('removes selfies uploaded but never joined, however many, without raising the alarm', async () => {
+    const { video, cast } = await seedVideo(db);
+    const upload = () => `faces/join/${video.groupId}/${crypto.randomUUID()}.jpg`;
+    const abandoned = Array.from({ length: 12 }, upload);
+    const fresh = upload();
+    const objects = Object.fromEntries(abandoned.map((key) => [key, daysAgo(2)]));
+    const kept = `faces/${cast[0]!.id}.jpg`;
+    const known = fakeBucket({ ...objects, [kept]: daysAgo(2), [fresh]: new Date() });
+    const result = await sweepExpiredData(db, known.storage);
+    expect(known.removed.sort()).toEqual([...abandoned].sort());
+    expect(result.objectsRemoved).toBe(12);
+
+    // They go even when the rest of the bucket looks wrong: their group proves the database right.
+    const strangers = Array.from({ length: 8 }, () => `videos/${crypto.randomUUID()}.mp4`);
+    const odd = fakeBucket({
+      ...objects,
+      ...Object.fromEntries(strangers.map((key) => [key, daysAgo(2)])),
+    });
+    await expect(sweepExpiredData(db, odd.storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(odd.removed.sort()).toEqual([...abandoned].sort());
+  });
+
+  it("keeps the joined selfies of groups it has never heard of: that's the wrong database", async () => {
+    const objects = Object.fromEntries(
+      Array.from({ length: 8 }, () => [
+        `faces/join/${crypto.randomUUID()}/${crypto.randomUUID()}.jpg`,
+        daysAgo(2),
+      ]),
+    );
+    const { storage, removed } = fakeBucket(objects);
+    await expect(sweepExpiredData(db, storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(removed).toEqual([]);
+  });
+
   it('refuses to empty a bucket the database knows nothing about', async () => {
     const objects = Object.fromEntries(
       Array.from({ length: 8 }, () => [`videos/${crypto.randomUUID()}.mp4`, daysAgo(2)]),

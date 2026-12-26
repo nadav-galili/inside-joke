@@ -76,7 +76,7 @@ export async function finishedTakes(
 }
 
 /** The copies that films still being made are waiting to be joined from. */
-export async function takesInUse(db: Db): Promise<Set<string>> {
+async function takesInUse(db: Db): Promise<Set<string>> {
   const rows = await db
     .select({ output: generationJobs.output })
     .from(generationJobs)
@@ -89,4 +89,16 @@ export async function takesInUse(db: Db): Promise<Set<string>> {
       ),
     );
   return new Set(rows.flatMap((r) => (r.output as Partial<TakeOutput> | null)?.r2Key ?? []));
+}
+
+/** Deletes every copy written before `cutoff` that no film is waiting for; says how many. */
+export async function sweepTakes(db: Db, storage: Storage, cutoff: Date): Promise<number> {
+  const inUse = await takesInUse(db);
+  let removed = 0;
+  for await (const take of storage.list(TAKES_PREFIX)) {
+    if (inUse.has(take.key) || take.modifiedAt > cutoff) continue;
+    await storage.remove(take.key);
+    removed++;
+  }
+  return removed;
 }

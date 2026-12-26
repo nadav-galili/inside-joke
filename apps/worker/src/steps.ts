@@ -1,17 +1,18 @@
-import { faces, generationJobs, members, orders, videoCast, videos, type Db } from '@insidejoke/db';
+import { faces, members, orders, videoCast, videos, type Db } from '@insidejoke/db';
 import type { GenerationStep, Script } from '@insidejoke/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { ownedByRun, type ClaimedJob } from './claim.ts';
+import type { ClaimedJob } from './claim.ts';
 import { isOver } from './film-state.ts';
 import { buildVideoPrompt } from './prompt.ts';
 import type { Moderator, ScriptModerator } from './providers/moderator.ts';
-import type { ScriptWriter } from './providers/script-writer.ts';
+import { UnusableScriptError, type ScriptWriter } from './providers/script-writer.ts';
 import type { VideoGenerator } from './providers/video-generator.ts';
 import { finishedTakes, keepTake, type Download } from './raw-takes.ts';
 import { extractFrames, renderFilm } from './render.ts';
+import { openSpendLog } from './spend.ts';
 import { videoKey, type Storage } from './storage.ts';
 
 /** What a step reports back: its output, what it cost, and any change to the video row. */
@@ -102,18 +103,26 @@ export function createSteps(db: Db, deps: StepDeps): Record<GenerationStep, Step
       const video = await loadVideo(db, job.videoId);
       if (!video.inputText) throw new Error('video has no chat text to write from');
       const cast = await loadCast(db, job.videoId);
-      const written = await deps.writeScript({
-        inputText: video.inputText,
-        style: video.style,
-        cast: cast.map(({ memberId, displayName }) => ({ memberId, displayName })),
-        kind: video.kind,
-        scenes: video.scenes,
-        ...(await shopFilm(
-          db,
-          video,
-          cast.map((c) => c.memberId),
-        )),
-      });
+      const log = await openSpendLog(db, job);
+      const written = await deps
+        .writeScript({
+          inputText: video.inputText,
+          style: video.style,
+          cast: cast.map(({ memberId, displayName }) => ({ memberId, displayName })),
+          kind: video.kind,
+          scenes: video.scenes,
+          ...(await shopFilm(
+            db,
+            video,
+            cast.map((c) => c.memberId),
+          )),
+        })
+        .catch(async (e: unknown) => {
+          // Paid for, whether or not it can be used.
+          if (e instanceof UnusableScriptError) await log.spent(e.costUsd);
+          throw e;
+        });
+      await log.spent(written.costUsd);
       return {
         output: { title: written.script.title },
         costUsd: written.costUsd,
@@ -128,7 +137,9 @@ export function createSteps(db: Db, deps: StepDeps): Record<GenerationStep, Step
       const video = await loadVideo(db, job.videoId);
       if (!video.script) throw new Error('video has no script yet');
       // Nothing is filmed before the words are checked; the user may have rewritten them.
+      const log = await openSpendLog(db, job);
       const check = await deps.moderateScript(video.script);
+      await log.spent(check.costUsd);
       if (!check.safe) throw new ModerationBlockedError(check.reason);
       const cast = await loadCast(db, job.videoId);
       const faceKeys = new Map(cast.map((c) => [c.memberId, c.faceKey]));
@@ -157,9 +168,7 @@ export function createSteps(db: Db, deps: StepDeps): Record<GenerationStep, Step
         resumeRequestId: job.requestId,
         // A crash between fal accepting the request and this write still loses it; the window is
         // one round trip.
-        onSubmitted: async (requestId) => {
-          await db.update(generationJobs).set({ requestId }).where(ownedByRun(job));
-        },
+        onSubmitted: log.takeAccepted,
       });
       return {
         output: await keepTake(job, generated.videoUrl, deps.storage, download),
@@ -189,9 +198,11 @@ export function createSteps(db: Db, deps: StepDeps): Record<GenerationStep, Step
           watermark: video.watermarked,
         });
         // Nothing is delivered before it's checked.
+        const log = await openSpendLog(db, job);
         const verdict = await deps.moderate(
           await extractFrames(output, workDir, FRAMES_PER_TAKE * video.scenes),
         );
+        await log.spent(verdict.costUsd);
         if (!verdict.safe) throw new ModerationBlockedError(verdict.reason);
         const key = videoKey(video.id);
         await deps.storage.uploadFile(key, output, 'video/mp4');

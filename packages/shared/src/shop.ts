@@ -97,7 +97,9 @@ export function formatPrice(
 export const BLOCKED_COUNTRIES: ReadonlySet<string> = new Set(
   (
     'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE ' +
-    'IS LI NO GB'
+    'IS LI NO GB ' +
+    // Parts of the EU that have a country code of their own.
+    'GP MQ GF RE YT MF AX'
   ).split(' '),
 );
 

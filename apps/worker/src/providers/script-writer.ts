@@ -130,18 +130,23 @@ export function claudeScriptWriter(client = new Anthropic()): ScriptWriter {
         { role: 'user', content: kind === 'chat' ? chatMessage(input) : shopMessage(input, kind) },
       ],
     });
-    if (response.stop_reason === 'refusal') {
-      throw new ScriptRefusedError(response.stop_details?.explanation ?? 'refused');
-    }
-    const output = response.parsed_output;
-    const script = checkScript(
-      scenes === 1 ? output : filmToScript(filmOutputSchema.parse(output), scenes),
-      cast,
-      { kind, scenes, star },
-    );
     const costUsd =
       response.usage.input_tokens * INPUT_USD_PER_TOKEN +
       response.usage.output_tokens * OUTPUT_USD_PER_TOKEN;
+    if (response.stop_reason === 'refusal') {
+      throw new ScriptRefusedError(response.stop_details?.explanation ?? 'refused', costUsd);
+    }
+    let script: Script;
+    try {
+      const output = response.parsed_output;
+      script = checkScript(
+        scenes === 1 ? output : filmToScript(filmOutputSchema.parse(output), scenes),
+        cast,
+        { kind, scenes, star },
+      );
+    } catch (e) {
+      throw new UnusableScriptError(e instanceof Error ? e.message : String(e), costUsd);
+    }
     return {
       // The buyer's page picked the language; the font and direction must follow it.
       script: locale ? { ...script, subtitleLanguage: locale } : script,
@@ -152,8 +157,17 @@ export function claudeScriptWriter(client = new Anthropic()): ScriptWriter {
   };
 }
 
+/** An answer was paid for but can't be filmed. */
+export class UnusableScriptError extends Error {
+  readonly costUsd: number;
+  constructor(message: string, costUsd = 0) {
+    super(message);
+    this.costUsd = costUsd;
+  }
+}
+
 /** The writer declined the chat text; retrying the same input won't help. */
-export class ScriptRefusedError extends Error {}
+export class ScriptRefusedError extends UnusableScriptError {}
 
 /** A take of a shop film has this many beats: fewer drags, more can't be filmed in 15 seconds. */
 const BEATS_PER_TAKE = [3, 4];

@@ -1,4 +1,4 @@
-import { generationJobs, orders, videos } from '@insidejoke/db';
+import { generationJobs, orders, providerSpend, users, videos } from '@insidejoke/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdtemp } from 'node:fs/promises';
@@ -7,9 +7,10 @@ import path from 'node:path';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { claimNextJob, requeueStaleJobs, STALE_AFTER_SECONDS } from './claim.ts';
 import { ffmpeg, probe } from './ffmpeg.ts';
-import type { ScriptInput } from './providers/script-writer.ts';
+import { UnusableScriptError, type ScriptInput } from './providers/script-writer.ts';
 import type { VideoRequest } from './providers/video-generator.ts';
 import { runJob } from './run-job.ts';
+import { spentInLastDay } from './spend.ts';
 import { createSteps, WorkerStoppingError, type StepDeps } from './steps.ts';
 import { clearJobs, testDb, testDbUrl } from './test/fixtures.ts';
 import { queueTakes, sampleFilm, seedOrder } from './test/orders.ts';
@@ -172,6 +173,78 @@ describe.skipIf(!testDbUrl || !hasFfmpeg)('a film of three takes', { timeout: 60
       displayName: null,
       inCast: false,
     });
+  });
+
+  it('still counts what an order cost after it and its jobs are deleted', async () => {
+    const { film, order } = await seedOrder(db);
+    await queueTakes(db, film);
+    const before = await spentInLastDay(db);
+    const { steps } = fakes();
+    await runJob(db, await claim(), steps);
+    // The second take is still being filmed when everything goes.
+    const { steps: slow } = fakes({
+      generateVideo: async (req) => {
+        await req.onSubmitted?.('req_slow');
+        expect((await spentInLastDay(db)) - before).toBeGreaterThan(1.5);
+        await db.delete(users).where(eq(users.id, order.userId!));
+        return { videoUrl: 'https://fal.test/2.mp4', costUsd: 0.75, model: 'm', requestId: 'r' };
+      },
+    });
+    await runJob(db, await claim(), slow);
+    expect(await claimNextJob(db)).toBeNull();
+    // Two takes and two checks of the words.
+    expect((await spentInLastDay(db)) - before).toBeCloseTo(1.52);
+  });
+
+  it('counts a take from before the log once, when it is resumed and when it is done', async () => {
+    const { film } = await seedOrder(db);
+    const before = await spentInLastDay(db);
+    // Left by a worker without the log: fal has the take, and nothing was written down.
+    await db
+      .insert(generationJobs)
+      .values({ videoId: film.id, step: 'video', requestId: 'req_old', attempts: 1 });
+    expect((await spentInLastDay(db)) - before).toBeCloseTo(0.75);
+    const { steps } = fakes();
+    await runJob(db, await claim(), steps);
+    expect((await spentInLastDay(db)) - before).toBeCloseTo(0.76);
+  });
+
+  it('writes a row for every paid call, saying whether the work was paid', async () => {
+    const mark = async (provider: 'paypal' | 'test') => {
+      await db.delete(providerSpend);
+      await clearJobs(db);
+      const { film } = await seedOrder(db, { provider });
+      await db.insert(generationJobs).values({ videoId: film.id, step: 'video' });
+      const { steps } = fakes();
+      await runJob(db, await claim(), steps);
+      const rows = await db.select().from(providerSpend).orderBy(providerSpend.amountUsd);
+      return rows.map((r) => [Number(r.amountUsd), r.paid]);
+    };
+    expect(await mark('paypal')).toEqual([
+      [0.01, true],
+      [0.75, true],
+    ]);
+    expect(await mark('test')).toEqual([
+      [0.01, false],
+      [0.75, false],
+    ]);
+  });
+
+  it('counts an answer that was paid for but could not be used', async () => {
+    const { film } = await seedOrder(db);
+    await db
+      .update(videos)
+      .set({ status: 'draft', inputText: 'notes' })
+      .where(eq(videos.id, film.id));
+    await db.insert(generationJobs).values({ videoId: film.id, step: 'script' });
+    const before = await spentInLastDay(db);
+    const { steps } = fakes({
+      writeScript: async () => {
+        throw new UnusableScriptError('beats with a gap', 0.12);
+      },
+    });
+    await runJob(db, await claim(), steps);
+    expect((await spentInLastDay(db)) - before).toBeCloseTo(0.12);
   });
 
   it('never starts a take once told to stop, but still collects a paid one', async () => {

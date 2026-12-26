@@ -6,7 +6,6 @@ import {
   createBudgetGuard,
   dailySpendLimit,
   hardDailySpendLimit,
-  spentInLastDay,
 } from './budget.ts';
 import {
   claimNextJob,
@@ -24,6 +23,8 @@ import { falVideoGenerator } from './providers/video-generator.ts';
 import { sweepOrders } from './retention-orders.ts';
 import { sweepExpiredData } from './retention.ts';
 import { runJob } from './run-job.ts';
+import { waitForSchema } from './schema-wait.ts';
+import { spentInLastDay } from './spend.ts';
 import { createSteps } from './steps.ts';
 import { r2Storage } from './storage.ts';
 
@@ -85,6 +86,10 @@ const budget = createBudgetGuard(limits, (message, severity) => {
   console.error(message);
   Sentry.captureMessage(message, severity);
 });
+// Until the pool runs there is nothing to finish; without a handler, PID 1 would ignore SIGTERM.
+const exitAtOnce = () => process.exit(0);
+process.on('SIGTERM', exitAtOnce);
+await waitForSchema(db);
 console.log(`worker spend limits: $${limits.daily} a day, $${limits.hard} hard`);
 // Awaited, so nothing is claimed before the day's spend is known.
 await every(BUDGET_CHECK_MS, 'budget', async () => budget.update(await spentInLastDay(db)));
@@ -118,6 +123,7 @@ console.log(`worker polling for jobs, ${concurrency} at a time`);
  * A take on fal outlives this process. Its request is on the job row, so once the heartbeat has
  * been silent for `STALE_AFTER_SECONDS` the next worker's reaper requeues the job and it resumes.
  */
+process.off('SIGTERM', exitAtOnce);
 process.on('SIGTERM', () => {
   void pool.stop(SHUTDOWN_GRACE_MS).then((left) => {
     if (left > 0) console.warn(`stopped with ${left} jobs left for the next worker`);

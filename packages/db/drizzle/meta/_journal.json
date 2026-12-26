@@ -43,6 +43,13 @@
       "when": 1798282821077,
       "tag": "0005_shop_payer_region",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798284108658,
+      "tag": "0006_provider_spend",
+      "breakpoints": true
     }
   ]
 }

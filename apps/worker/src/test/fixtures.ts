@@ -4,6 +4,7 @@ import {
   generationJobs,
   groups,
   members,
+  providerSpend,
   runMigrations,
   users,
   videoCast,
@@ -37,6 +38,11 @@ export async function testDb(): Promise<Db> {
     await runMigrations(db);
   }
   return db;
+}
+
+/** Forgets what earlier tests spent; clearing the jobs doesn't, which is the point of the log. */
+export async function clearSpend(db: Db) {
+  await db.delete(providerSpend);
 }
 
 /**

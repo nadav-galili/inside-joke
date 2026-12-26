@@ -1,7 +1,3 @@
-import { generationJobs, oneDayAgo, type Db } from '@insidejoke/db';
-import { gt, sql } from 'drizzle-orm';
-import { TAKE_COST_USD } from './providers/video-generator.ts';
-
 /** What the worker may spend on AI providers in any 24 hours before it stops taking free jobs. */
 export const DEFAULT_DAILY_SPEND_LIMIT_USD = 50;
 /**
@@ -13,25 +9,6 @@ export const DEFAULT_HARD_DAILY_SPEND_LIMIT_USD = 500;
 export const BUDGET_CHECK_MS = 60_000;
 /** The share of a limit at which someone is told, while there is still time to act. */
 const WARN_AT = 0.8;
-
-/**
- * USD spent in the last 24 hours. Finished steps count at what they reported. A take that is still
- * being filmed, or whose job failed after fal accepted it, is paid for too, so every video job
- * holding a request counts, one per scene.
- */
-export async function spentInLastDay(db: Db): Promise<number> {
-  const [row] = await db
-    .select({
-      usd: sql<string | null>`sum(case
-        when ${generationJobs.status} = 'done' then ${generationJobs.costUsd}
-        when ${generationJobs.step} = 'video' and ${generationJobs.requestId} is not null
-          then ${TAKE_COST_USD}::numeric
-        else 0 end)`,
-    })
-    .from(generationJobs)
-    .where(gt(generationJobs.updatedAt, oneDayAgo));
-  return Number(row?.usd ?? 0);
-}
 
 const usdFrom = (value: string | undefined, fallback: number): number => {
   const limit = Number(value);

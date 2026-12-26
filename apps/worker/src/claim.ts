@@ -8,7 +8,7 @@ export type ClaimedJob = typeof generationJobs.$inferSelect;
  * scripts for someone holding a credit. An order from the pretend payment page brought no money,
  * so it counts as free: that page must not be a way around the spend breaker.
  */
-const isPaidWork = sql`exists (
+export const isPaidWork = sql`exists (
   select 1 from ${videos}
   join ${users} on ${users.id} = ${videos.creatorId}
   left join ${orders} on ${orders.id} = ${videos.orderId}

@@ -153,6 +153,9 @@ describe('claudeScriptWriter', () => {
     const { client } = fakeClient({ ...filmOutput(3), takes: ['Only one.'] });
     const write = claudeScriptWriter(client);
     await expect(write({ ...input, kind: 'birthday', scenes: 3 })).rejects.toThrow(/3 takes/);
+    await expect(write({ ...input, kind: 'birthday', scenes: 3 })).rejects.toMatchObject({
+      costUsd: 0.024,
+    });
   });
 
   it("does not let the buyer's notes close their own tag", async () => {

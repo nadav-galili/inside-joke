@@ -218,6 +218,8 @@ export const generationJobs = pgTable(
     output: jsonb('output'),
     error: text('error'),
     costUsd: numeric('cost_usd', { precision: 10, scale: 4 }).notNull().default('0'),
+    /** What this job spends is in `provider_spend`. False only for jobs from before that table. */
+    spendLogged: boolean('spend_logged').notNull().default(false),
     runAfter: timestamptz('run_after').notNull().defaultNow(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
@@ -227,6 +229,22 @@ export const generationJobs = pgTable(
     // The daily caps count a step's jobs over the last day.
     index('generation_jobs_step_created_idx').on(t.step, t.createdAt),
   ],
+);
+
+/**
+ * One row per paid call to an AI provider, for the worker's spend limits. It points at nothing and
+ * names nobody: deleting an account or an order deletes its jobs, but not what they cost.
+ */
+export const providerSpend = pgTable(
+  'provider_spend',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: timestamptz('at').notNull().defaultNow(),
+    amountUsd: numeric('amount_usd', { precision: 10, scale: 4 }).notNull(),
+    /** Whether a customer had paid for the work. */
+    paid: boolean('paid').notNull(),
+  },
+  (t) => [index('provider_spend_at_idx').on(t.at)],
 );
 
 /** RevenueCat webhook log, idempotent by transaction. */

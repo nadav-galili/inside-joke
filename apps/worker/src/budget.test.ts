@@ -9,9 +9,9 @@ import {
   DEFAULT_HARD_DAILY_SPEND_LIMIT_USD,
   dailySpendLimit,
   hardDailySpendLimit,
-  spentInLastDay,
 } from './budget.ts';
-import { clearJobs, seedVideo, testDb, testDbUrl } from './test/fixtures.ts';
+import { spentInLastDay } from './spend.ts';
+import { clearJobs, clearSpend, seedVideo, testDb, testDbUrl } from './test/fixtures.ts';
 
 describe('dailySpendLimit', () => {
   it('reads the limit and falls back to the default', () => {
@@ -60,6 +60,7 @@ describe.skipIf(!testDbUrl)('spentInLastDay', () => {
   });
   beforeEach(async () => {
     await clearJobs(db);
+    await clearSpend(db);
   });
 
   it('adds up the finished steps of the last 24 hours only', async () => {
