@@ -28,6 +28,14 @@ export const FACE_CONSENT_TEXT =
   'AI-generated comedy videos made with Inside Joke, that my photo is sent to fal to make them, ' +
   'and that frames of those videos are sent to Anthropic for a safety check. I can remove my face at any time, and nobody can then use it in a new video.';
 
+/** The same consent in Hebrew, for the web shop's invite page. Keep the two in step. */
+export const FACE_CONSENT_VERSION_HE = 'face-v2-he';
+export const FACE_CONSENT_TEXT_HE =
+  'זו תמונה שלי, שצילמתי בעצמי. אני מסכימ/ה שחברי הקבוצה שלי ישתמשו בפנים שלי בסרטוני קומדיה ' +
+  'שנוצרים בבינה מלאכותית ב-Inside Joke, שהתמונה שלי תישלח ל-fal כדי להכין אותם, ושפריימים ' +
+  'מהסרטונים יישלחו ל-Anthropic לבדיקת בטיחות. אפשר להסיר את הפנים שלי בכל רגע, ואז אף אחד לא ' +
+  'יוכל להשתמש בהן בסרטון חדש.';
+
 /** The App Store consumable for one video, sold through RevenueCat. */
 export const VIDEO_PRODUCT_ID = 'video_15s';
 
@@ -37,7 +45,7 @@ export const APP_STORE_URL = 'https://apps.apple.com/app/id6823909277';
 export const MAX_GROUP_NAME = 60;
 export const MAX_DISPLAY_NAME = 40;
 /** A group chat's worth of friends; an invite link stops working past it. */
-export const MAX_GROUP_MEMBERS = 30;
+export const MAX_GROUP_MEMBERS = 50;
 /** How many times a user can ask for a fresh script for one video. */
 export const MAX_SCRIPT_ATTEMPTS = 3;
 /** How many scripts one account can have written a day, new videos and fresh tries together. */
@@ -58,7 +66,7 @@ export const recordSelfieSchema = z.object({
 export const joinGroupSchema = z.object({
   displayName: z.string().trim().min(1).max(MAX_DISPLAY_NAME),
   key: z.string().min(1),
-  consentTextVersion: z.literal(FACE_CONSENT_VERSION),
+  consentTextVersion: z.enum([FACE_CONSENT_VERSION, FACE_CONSENT_VERSION_HE]),
   aiConsentVersion: z.literal(AI_CONSENT_VERSION),
   /** The app is 18+; friends confirm it on the invite page. */
   adult: z.literal(true),

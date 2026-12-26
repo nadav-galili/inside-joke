@@ -12,7 +12,20 @@ import { and, count, desc, eq, inArray, isNull, ne } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { html, raw } from 'hono/html';
 import { page } from './html.ts';
-import { faces, groups, members, reports, videoCast, videos, type Db } from '@insidejoke/db';
+import {
+  faces,
+  groups,
+  members,
+  orders,
+  reports,
+  videoCast,
+  videos,
+  type Db,
+} from '@insidejoke/db';
+import { inlineAssets } from './shop/pages/assets.ts';
+import { inviteNotFoundPage, joinPage, managePage, photoInputs } from './shop/pages/join.ts';
+import { safeJson } from './shop/pages/layout.ts';
+import { isInviteCode, isLinkToken } from './path-secrets.ts';
 import { joinSelfiePrefix, newSelfieKey, type Storage } from './storage.ts';
 
 const newManageToken = () =>
@@ -25,9 +38,29 @@ const newManageToken = () =>
 export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
   const app = new Hono();
 
+  /**
+   * The web shop order a group was bought with, or undefined for a group made in the app.
+   */
+  async function orderOf(groupId: string) {
+    const [order] = await db
+      .select({
+        locale: orders.locale,
+        name: orders.name,
+        product: orders.product,
+        status: orders.status,
+      })
+      .from(orders)
+      .where(eq(orders.groupId, groupId));
+    return order;
+  }
+
+  /** The group behind an invite link that still takes people: not one of a cancelled order. */
   async function groupByCode(code: string) {
+    if (!isInviteCode(code)) return undefined;
     const [group] = await db.select().from(groups).where(eq(groups.inviteCode, code));
-    return group;
+    if (!group) return undefined;
+    const order = await orderOf(group.id);
+    return order && order.status !== 'paid' ? undefined : { ...group, order };
   }
 
   /** An invite link posted somewhere public can't fill a group with strangers. */
@@ -40,9 +73,13 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
   }
 
   app.get('/join/:code', async (c) => {
-    const group = await groupByCode(c.req.param('code'));
-    if (!group)
-      return c.html(page('Invite not found', html`<h1>This invite link isn't valid.</h1>`), 404);
+    const code = c.req.param('code');
+    const group = await groupByCode(code);
+    if (!group) {
+      const hebrew = /^\s*(he|iw)\b/i.test(c.req.header('accept-language') ?? '');
+      return c.html(inviteNotFoundPage(hebrew ? 'he' : 'en'), 404);
+    }
+    if (group.order) return c.html(joinPage(publicUrl, code, group.order));
     const providers = AI_PROVIDERS.map((p) => html`<li><b>${p.name}</b> gets ${p.receives}.</li>`);
     return c.html(
       page(
@@ -53,7 +90,7 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
             Your friends make short, funny AI videos from moments in your group chat. Add your own
             selfie to be in them. Only you can add your face.
           </p>
-          <form id="f">
+          <form id="f" novalidate>
             <label for="name">Your name in the group</label>
             <input
               id="name"
@@ -62,19 +99,14 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
               required
               autocomplete="given-name"
             />
-            <label for="photo">Your selfie</label>
-            <label class="shot" for="photo">
-              <span id="hint">Tap to take<br />your selfie</span>
-              <img id="preview" class="preview" hidden alt="Your selfie" />
-            </label>
-            <input
-              id="photo"
-              class="visually-hidden"
-              type="file"
-              accept="image/*"
-              capture="user"
-              required
-            />
+            <p class="field" id="photo-label">Your selfie</p>
+            <div role="group" aria-labelledby="photo-label">
+              <div class="shot">
+                <span id="hint">Just you, facing<br />the camera</span>
+                <img id="preview" class="preview" hidden alt="Your selfie" />
+              </div>
+              ${photoInputs({ take: 'Take a selfie', choose: 'Choose from my photos' })}
+            </div>
             <label class="check"
               ><input id="face" type="checkbox" required /> <span>${FACE_CONSENT_TEXT}</span></label
             >
@@ -95,9 +127,9 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
               <a href="/terms" target="_blank">Terms of use</a>
             </p>
             <button id="go" type="submit">Join the cast</button>
-            <p id="err" class="error"></p>
+            <p id="err" class="error" role="alert"></p>
           </form>
-          <div id="done" hidden>
+          <div id="done" hidden tabindex="-1">
             <p class="eyebrow">You're in the cast</p>
             <h1>See you on screen</h1>
             <p class="muted">You can now star in ${group.name}'s videos.</p>
@@ -107,12 +139,17 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
                 href="#"
               ></a>
             </p>
+            <button id="copy" type="button" class="secondary">Copy the link</button>
             <p class="muted">
-              Want to make your own? <a href="${APP_STORE_URL}">Get Inside Joke on the App Store</a>.
+              Want to make your own?
+              <a href="${APP_STORE_URL}">Get Inside Joke on the App Store</a>.
             </p>
           </div>
-          <script>
-            ${raw(joinScript(c.req.param('code')))};
+          <script type="application/json" id="page-data">
+            ${raw(safeJson(joinData(code)))}
+          </script>
+          <script type="module">
+            ${raw(inlineAssets(['kit.js', 'join.js']))};
           </script>`,
       ),
     );
@@ -154,6 +191,7 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
   });
 
   async function memberByToken(token: string) {
+    if (!isLinkToken(token)) return undefined;
     const [row] = await db
       .select({ member: members, groupName: groups.name })
       .from(members)
@@ -191,6 +229,16 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
       .from(faces)
       .where(and(eq(faces.memberId, row.member.id), isNull(faces.revokedAt)));
     const list = await videosOf(row.member.id);
+    const order = await orderOf(row.member.groupId);
+    if (order) {
+      const person = { displayName: row.member.displayName, hasFace: Boolean(face) };
+      const films = list.map(({ id, script, createdAt }) => ({
+        id,
+        title: script?.title ?? null,
+        createdAt,
+      }));
+      return c.html(managePage(order, token, person, films));
+    }
     const videoList = list.map(
       (v) =>
         html`<li>
@@ -266,58 +314,22 @@ export function joinRoutes(db: Db, storage: Storage, publicUrl: string) {
   return app;
 }
 
-/** Shrinks the selfie to a JPEG in the browser (which also drops its location data) and joins. */
-function joinScript(code: string) {
-  return `
-const code = ${JSON.stringify(code)};
-const $ = (id) => document.getElementById(id);
-$('photo').addEventListener('change', () => {
-  const file = $('photo').files[0];
-  if (file) { $('preview').src = URL.createObjectURL(file); $('preview').hidden = false; $('hint').hidden = true; }
+/** What the script needs on the app's own invites. */
+const joinData = (code: string) => ({
+  code,
+  consentTextVersion: FACE_CONSENT_VERSION,
+  aiConsentVersion: AI_CONSENT_VERSION,
+  going: 'Joining…',
+  copied: 'Copied',
+  errors: {
+    name: 'Fill in your name.',
+    photo: 'Add a selfie first.',
+    boxes: 'Please tick all three boxes.',
+    bad_photo:
+      "This browser can't open that photo. Take a new selfie here, or choose one saved as a JPEG.",
+    group_full: 'This group is full, so the invite link no longer works.',
+    not_found: "This invite link isn't valid any more.",
+    rate_limited: 'Too many tries. Please wait a few minutes and try again.',
+    other: 'Something went wrong. Please try again.',
+  },
 });
-async function toJpeg(file) {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-}
-$('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  $('go').disabled = true;
-  $('err').textContent = '';
-  try {
-    const jpeg = await toJpeg($('photo').files[0]);
-    const targetRes = await fetch('/join/' + code + '/upload-url', { method: 'POST' });
-    const target = await targetRes.json();
-    if (!targetRes.ok) throw new Error(target.error);
-    const put = await fetch(target.uploadUrl, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: jpeg });
-    if (!put.ok) throw new Error('upload');
-    const res = await fetch('/join/' + code, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        displayName: $('name').value,
-        key: target.key,
-        consentTextVersion: ${JSON.stringify(FACE_CONSENT_VERSION)},
-        aiConsentVersion: ${JSON.stringify(AI_CONSENT_VERSION)},
-        adult: true,
-      }),
-    });
-    if (!res.ok) throw new Error((await res.json()).error);
-    const { manageUrl } = await res.json();
-    $('manage').href = manageUrl;
-    $('manage').textContent = manageUrl;
-    $('f').hidden = true;
-    $('done').hidden = false;
-  } catch (e) {
-    $('err').textContent = {
-      group_full: 'This group is full, so the invite link no longer works.',
-      rate_limited: 'Too many tries. Please wait a few minutes and try again.',
-    }[e.message] || 'Something went wrong. Please try again.';
-    $('go').disabled = false;
-  }
-});`;
-}

@@ -7,7 +7,6 @@ import {
   updateScriptSchema,
   type ApproveResult,
   type GenerationStep,
-  type Script,
   type VideoDetail,
 } from '@insidejoke/shared';
 import * as Sentry from '@sentry/node';
@@ -26,21 +25,11 @@ import {
   videos,
   type Db,
 } from '@insidejoke/db';
+import { applyWordEdits } from './script-edit.ts';
 import type { Storage } from './storage.ts';
 import { currentUser } from './users.ts';
 
 type Video = typeof videos.$inferSelect;
-
-/** The edits a user may make to a script: words only, never the cast or the timing. */
-function sameShape(a: Script, b: Script): boolean {
-  const castIds = (s: Script) =>
-    s.cast
-      .map((c) => c.memberId)
-      .sort()
-      .join();
-  const timing = (s: Script) => s.beats.map((x) => `${x.fromSecond}-${x.toSecond}`).join();
-  return castIds(a) === castIds(b) && timing(a) === timing(b);
-}
 
 export function videoRoutes(db: Db, storage: Storage, freeVideosPerDay: number) {
   const app = new Hono<{ Variables: AuthVariables }>();
@@ -165,18 +154,8 @@ export function videoRoutes(db: Db, storage: Storage, freeVideosPerDay: number) 
     if (!video) return c.json({ error: 'not_found' }, 404);
     if (video.status !== 'script_ready' || !video.script)
       return c.json({ error: 'not_editable' }, 409);
-    const edited = parsed.data.script;
-    if (!sameShape(video.script, edited)) return c.json({ error: 'shape_changed' }, 400);
-    // Only the spoken lines and subtitles change. The scene, cast directions and actions stay as
-    // the writer wrote them, so an edit can't slip new instructions into the video prompt.
-    const script: Script = {
-      ...video.script,
-      beats: video.script.beats.map((b, i) => ({
-        ...b,
-        line: edited.beats[i]!.line,
-        subtitle: edited.beats[i]!.subtitle,
-      })),
-    };
+    const script = applyWordEdits(video.script, parsed.data.script);
+    if (!script) return c.json({ error: 'shape_changed' }, 400);
     const [updated] = await db
       .update(videos)
       .set({ script })

@@ -1,17 +1,28 @@
 import {
   boolean,
+  date,
   index,
   integer,
   jsonb,
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { GENERATION_STEPS, VIDEO_STATUSES, VIDEO_STYLES, type Script } from '@insidejoke/shared';
+import {
+  FILM_KINDS,
+  GENERATION_STEPS,
+  ORDER_STATUSES,
+  SHOP_LOCALES,
+  SHOP_PRODUCT_IDS,
+  VIDEO_STATUSES,
+  VIDEO_STYLES,
+  type Script,
+} from '@insidejoke/shared';
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -89,6 +100,56 @@ export const faces = pgTable(
   (t) => [index('faces_member_idx').on(t.memberId)],
 );
 
+/**
+ * A web order. The buyer has no account: whoever holds `token` runs the order. Paying creates a
+ * `users` row (`clerk_user_id` is `web:<order id>`, which no Clerk session can have) and a group,
+ * so friends, faces and films work exactly as they do in the app. The order outlives both, as the
+ * record of the sale.
+ */
+export const orders = pgTable('orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** Secret in the buyer's order link. */
+  token: text('token').notNull().unique(),
+  /** Secret in the link everyone watches the films at. */
+  watchToken: text('watch_token').notNull().unique(),
+  product: text('product', { enum: SHOP_PRODUCT_IDS }).notNull(),
+  locale: text('locale', { enum: SHOP_LOCALES }).notNull(),
+  name: text('name').notNull(),
+  /** Cleared when the buyer deletes the order. */
+  email: text('email'),
+  amountCents: integer('amount_cents').notNull(),
+  currency: text('currency').notNull(),
+  status: text('status', { enum: ORDER_STATUSES }).notNull().default('pending'),
+  provider: text('provider', { enum: ['paypal', 'test'] }).notNull(),
+  /** The provider's checkout; at most one is ever charged per order. */
+  providerOrderId: text('provider_order_id').unique(),
+  /** The payment itself, which a refund names. */
+  providerPaymentId: text('provider_payment_id').unique(),
+  payerCountry: text('payer_country'),
+  /** The payer's state, when the provider tells it: US sales tax rules count orders per state. */
+  payerRegion: text('payer_region'),
+  source: text('source'),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  groupId: uuid('group_id').references(() => groups.id, { onDelete: 'set null' }),
+  createdAt: timestamptz('created_at').notNull().defaultNow(),
+  paidAt: timestamptz('paid_at'),
+  /** When the last of its films first became ready. */
+  deliveredAt: timestamptz('delivered_at'),
+  refundedAt: timestamptz('refunded_at'),
+});
+
+/** Shop page views and checkout starts per day and link source: counts only, nothing personal. */
+export const shopCounts = pgTable(
+  'shop_counts',
+  {
+    day: date('day').notNull(),
+    event: text('event').notNull(),
+    source: text('source').notNull().default(''),
+    n: integer('n').notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.event, t.source] })],
+);
+
 export const videos = pgTable(
   'videos',
   {
@@ -99,6 +160,13 @@ export const videos = pgTable(
     creatorId: uuid('creator_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
+    /** The web order this film belongs to; null for the app's films. */
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    kind: text('kind', { enum: FILM_KINDS }).notNull().default('chat'),
+    /** How many 15-second takes the film is joined from. */
+    scenes: integer('scenes').notNull().default(1),
+    /** Who a shop film is about; null when they aren't in the cast, and for the app's films. */
+    starMemberId: uuid('star_member_id').references(() => members.id, { onDelete: 'set null' }),
     /** The pasted chat text. Cleared once the script is approved; only the script is kept. */
     inputText: text('input_text'),
     style: videoStyleEnum('style').notNull(),
@@ -110,7 +178,11 @@ export const videos = pgTable(
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     readyAt: timestamptz('ready_at'),
   },
-  (t) => [index('videos_creator_idx').on(t.creatorId), index('videos_group_idx').on(t.groupId)],
+  (t) => [
+    index('videos_creator_idx').on(t.creatorId),
+    index('videos_group_idx').on(t.groupId),
+    index('videos_order_idx').on(t.orderId),
+  ],
 );
 
 export const videoCast = pgTable(
@@ -136,6 +208,8 @@ export const generationJobs = pgTable(
       .notNull()
       .references(() => videos.id, { onDelete: 'cascade' }),
     step: generationStepEnum('step').notNull(),
+    /** Which take of the film a `video` job shoots, from 0. */
+    scene: integer('scene').notNull().default(0),
     status: jobStatusEnum('status').notNull().default('queued'),
     attempts: integer('attempts').notNull().default(0),
     provider: text('provider'),
@@ -144,6 +218,8 @@ export const generationJobs = pgTable(
     output: jsonb('output'),
     error: text('error'),
     costUsd: numeric('cost_usd', { precision: 10, scale: 4 }).notNull().default('0'),
+    /** What this job spends is in `provider_spend`. False only for jobs from before that table. */
+    spendLogged: boolean('spend_logged').notNull().default(false),
     runAfter: timestamptz('run_after').notNull().defaultNow(),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
@@ -153,6 +229,22 @@ export const generationJobs = pgTable(
     // The daily caps count a step's jobs over the last day.
     index('generation_jobs_step_created_idx').on(t.step, t.createdAt),
   ],
+);
+
+/**
+ * One row per paid call to an AI provider, for the worker's spend limits. It points at nothing and
+ * names nobody: deleting an account or an order deletes its jobs, but not what they cost.
+ */
+export const providerSpend = pgTable(
+  'provider_spend',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    at: timestamptz('at').notNull().defaultNow(),
+    amountUsd: numeric('amount_usd', { precision: 10, scale: 4 }).notNull(),
+    /** Whether a customer had paid for the work. */
+    paid: boolean('paid').notNull(),
+  },
+  (t) => [index('provider_spend_at_idx').on(t.at)],
 );
 
 /** RevenueCat webhook log, idempotent by transaction. */

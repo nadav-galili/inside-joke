@@ -70,7 +70,8 @@ export const scriptSchema = z.object({
   /** Setting, look and camera style in English. */
   setting: z.string().min(1),
   cast: z.array(castRoleSchema).min(MIN_CAST).max(MAX_CAST),
-  beats: z.array(beatSchema).min(2).max(6),
+  /** Up to 6 beats per 15-second take; a film sold on the web can have 3 takes. */
+  beats: z.array(beatSchema).min(2).max(18),
   /** BCP-47 language of the subtitles, e.g. "he" or "en". */
   subtitleLanguage: z.string().min(2),
 });

@@ -1,4 +1,4 @@
-import { faces, videos } from '@insidejoke/db';
+import { faces, generationJobs, videos } from '@insidejoke/db';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { SweepTooLargeError, sweepExpiredData } from './retention.ts';
@@ -78,6 +78,77 @@ describe.skipIf(!testDbUrl)('sweepExpiredData', () => {
 
     expect(removed.sort()).toEqual([abandoned, removedFace].sort());
     expect(result.objectsRemoved).toBe(2);
+  });
+
+  it('removes raw takes a day after filming, unless their film is still being made', async () => {
+    // The takes of films whose rows are gone outnumber the rest, which must not stop the sweep.
+    const takeOf = async (status: 'generating' | 'ready' | 'failed') => {
+      const { video } = await seedVideo(db);
+      await db.update(videos).set({ status }).where(eq(videos.id, video.id));
+      const r2Key = `takes/${video.id}/${crypto.randomUUID()}.mp4`;
+      await db
+        .insert(generationJobs)
+        .values({ videoId: video.id, step: 'video', status: 'done', output: { r2Key } });
+      return r2Key;
+    };
+    const [waiting, ready, failed, fresh] = [
+      await takeOf('generating'),
+      await takeOf('ready'),
+      await takeOf('failed'),
+      await takeOf('ready'),
+    ];
+    const lost = Array.from({ length: 8 }, () => `takes/${crypto.randomUUID()}/x.mp4`);
+    const { storage, removed } = fakeBucket({
+      ...Object.fromEntries([waiting, ready, failed, ...lost].map((key) => [key, daysAgo(2)])),
+      [fresh]: new Date(),
+    });
+    const result = await sweepExpiredData(db, storage);
+    expect(removed.sort()).toEqual([ready, failed, ...lost].sort());
+    expect(result.takesRemoved).toBe(10);
+  });
+
+  it('removes raw takes even when the rest of the bucket looks wrong', async () => {
+    const objects = Object.fromEntries(
+      Array.from({ length: 8 }, () => [`videos/${crypto.randomUUID()}.mp4`, daysAgo(2)]),
+    );
+    const take = `takes/${crypto.randomUUID()}/x.mp4`;
+    const { storage, removed } = fakeBucket({ ...objects, [take]: daysAgo(2) });
+    await expect(sweepExpiredData(db, storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(removed).toEqual([take]);
+  });
+
+  it('removes selfies uploaded but never joined, however many, without raising the alarm', async () => {
+    const { video, cast } = await seedVideo(db);
+    const upload = () => `faces/join/${video.groupId}/${crypto.randomUUID()}.jpg`;
+    const abandoned = Array.from({ length: 12 }, upload);
+    const fresh = upload();
+    const objects = Object.fromEntries(abandoned.map((key) => [key, daysAgo(2)]));
+    const kept = `faces/${cast[0]!.id}.jpg`;
+    const known = fakeBucket({ ...objects, [kept]: daysAgo(2), [fresh]: new Date() });
+    const result = await sweepExpiredData(db, known.storage);
+    expect(known.removed.sort()).toEqual([...abandoned].sort());
+    expect(result.objectsRemoved).toBe(12);
+
+    // They go even when the rest of the bucket looks wrong: their group proves the database right.
+    const strangers = Array.from({ length: 8 }, () => `videos/${crypto.randomUUID()}.mp4`);
+    const odd = fakeBucket({
+      ...objects,
+      ...Object.fromEntries(strangers.map((key) => [key, daysAgo(2)])),
+    });
+    await expect(sweepExpiredData(db, odd.storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(odd.removed.sort()).toEqual([...abandoned].sort());
+  });
+
+  it("keeps the joined selfies of groups it has never heard of: that's the wrong database", async () => {
+    const objects = Object.fromEntries(
+      Array.from({ length: 8 }, () => [
+        `faces/join/${crypto.randomUUID()}/${crypto.randomUUID()}.jpg`,
+        daysAgo(2),
+      ]),
+    );
+    const { storage, removed } = fakeBucket(objects);
+    await expect(sweepExpiredData(db, storage)).rejects.toBeInstanceOf(SweepTooLargeError);
+    expect(removed).toEqual([]);
   });
 
   it('refuses to empty a bucket the database knows nothing about', async () => {

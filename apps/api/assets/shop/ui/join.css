@@ -1,0 +1,114 @@
+.join h1 {
+  margin-top: 24px;
+}
+.join > .before > p,
+#done > p {
+  margin-top: 12px;
+}
+.trust {
+  margin: 28px 0 0;
+  padding: 18px 20px 20px;
+  border-radius: 14px;
+  background: var(--card);
+}
+.trust ul {
+  margin: 10px 0 0;
+  padding-inline-start: 20px;
+  font-size: 16px;
+}
+.trust li + li {
+  margin-top: 8px;
+}
+form {
+  display: grid;
+  gap: 22px;
+  margin-top: 30px;
+}
+.photo {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.shot {
+  display: grid;
+  place-items: center;
+  width: 116px;
+  height: 116px;
+  padding: 10px;
+  border: 2px dashed var(--edge);
+  border-radius: 50%;
+  overflow: hidden;
+  color: var(--dust);
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: center;
+}
+.shot:has(img:not([hidden])) {
+  padding: 0;
+  border: 4px solid var(--bulb);
+}
+.shot img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pick {
+  display: grid;
+  gap: 10px;
+}
+.pick .btn {
+  position: relative;
+}
+.pick .btn:focus-within {
+  outline: 3px solid var(--cream);
+  outline-offset: 3px;
+}
+.agree {
+  display: grid;
+  gap: 4px;
+  font-size: 16px;
+}
+.agree ul {
+  margin: 8px 0 0;
+  padding-inline-start: 18px;
+  color: var(--dust);
+}
+.error:empty {
+  display: none;
+}
+#done {
+  outline: none;
+}
+.keep {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 18px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 14px;
+}
+.keep a {
+  overflow-wrap: anywhere;
+}
+.manage form {
+  margin-top: 16px;
+}
+.manage h2 {
+  margin-top: 48px;
+}
+.manage p {
+  margin-top: 10px;
+}
+.mine {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mine li {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.message-title {
+  margin-top: 26px;
+}

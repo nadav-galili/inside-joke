@@ -1,0 +1,122 @@
+.hero {
+  padding-top: 6px;
+}
+.hero h1 {
+  margin-top: 22px;
+}
+.lede {
+  margin-top: 10px;
+  color: var(--dust);
+}
+.screens {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 22px;
+}
+.screens .film,
+.two .film {
+  aspect-ratio: 9 / 14;
+}
+/* Small screens: the sound button is just its icon, so it doesn't sit on the subtitles. */
+.film .sound .word {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.film .sound {
+  padding: 0;
+  width: 44px;
+  justify-content: center;
+}
+.screening {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  align-content: start;
+}
+.screening h2 {
+  margin-top: 14px;
+}
+.screening .btn {
+  margin-top: 12px;
+  padding-inline: 10px;
+  font-size: 16px;
+}
+.screening .btn .ltr {
+  font-size: 21px;
+}
+.samples-note {
+  margin-top: 18px;
+}
+.more,
+.how,
+.questions {
+  margin-top: 64px;
+}
+.more p {
+  margin-top: 10px;
+  color: var(--dust);
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-top: 20px;
+}
+.how h2,
+.questions h2 {
+  margin-bottom: 22px;
+}
+.how li p {
+  margin-top: 4px;
+  color: var(--dust);
+}
+@media (max-width: 859px) {
+  .hero h1 {
+    margin-top: 18px;
+    font-size: clamp(26px, 7.4vw, 34px);
+  }
+  .screens {
+    margin-top: 18px;
+  }
+}
+@media (min-width: 860px) {
+  .screens .film,
+  .two .film {
+    aspect-ratio: 9 / 16;
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+    padding-top: 20px;
+  }
+  .screens {
+    margin-top: 0;
+    gap: 20px;
+  }
+  .lede {
+    font-size: 19px;
+  }
+  .samples-note {
+    text-align: end;
+  }
+  .more {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 64px;
+    align-items: center;
+    margin-top: 96px;
+  }
+  .two {
+    margin-top: 0;
+    gap: 20px;
+  }
+  .how,
+  .questions {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 64px;
+    margin-top: 96px;
+  }
+}

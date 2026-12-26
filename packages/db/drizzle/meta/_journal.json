@@ -29,6 +29,27 @@
       "when": 1792233576903,
       "tag": "0003_known_lady_deathstrike",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798282005338,
+      "tag": "0004_web_shop",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798282821077,
+      "tag": "0005_shop_payer_region",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798284108658,
+      "tag": "0006_provider_spend",
+      "breakpoints": true
     }
   ]
 }

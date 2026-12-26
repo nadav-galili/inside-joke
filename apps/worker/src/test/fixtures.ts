@@ -4,6 +4,7 @@ import {
   generationJobs,
   groups,
   members,
+  providerSpend,
   runMigrations,
   users,
   videoCast,
@@ -11,16 +12,37 @@ import {
   type Db,
 } from '@insidejoke/db';
 import type { Script } from '@insidejoke/shared';
+import { sql } from 'drizzle-orm';
 
-export const testDbUrl = process.env.TEST_DATABASE_URL;
+const baseUrl = process.env.TEST_DATABASE_URL;
+
+/**
+ * The worker's own test database, `<name>_worker`. Its tests empty the job queue and sweep whole
+ * tables, which would break the API's tests running on the same server at the same time.
+ */
+function workerUrl(base: string): string {
+  const url = new URL(base);
+  if (!url.pathname.endsWith('_worker')) url.pathname += '_worker';
+  return url.href;
+}
+export const testDbUrl = baseUrl && workerUrl(baseUrl);
 
 let db: Db | undefined;
 export async function testDb(): Promise<Db> {
   if (!db) {
+    const name = new URL(testDbUrl!).pathname.slice(1);
+    const server = createDb(baseUrl!);
+    const found = await server.execute(sql`select 1 from pg_database where datname = ${name}`);
+    if (found.length === 0) await server.execute(sql`create database ${sql.identifier(name)}`);
     db = createDb(testDbUrl!);
     await runMigrations(db);
   }
   return db;
+}
+
+/** Forgets what earlier tests spent; clearing the jobs doesn't, which is the point of the log. */
+export async function clearSpend(db: Db) {
+  await db.delete(providerSpend);
 }
 
 /**

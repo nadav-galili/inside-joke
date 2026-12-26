@@ -11,7 +11,8 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 export type Storage = {
   /** A signed PUT the device uploads a JPEG to directly. */
   uploadUrl(key: string): Promise<string>;
-  readUrl(key: string): Promise<string>;
+  /** A signed link to the file. With `downloadName` the browser saves it under that name. */
+  readUrl(key: string, downloadName?: string): Promise<string>;
   exists(key: string): Promise<boolean>;
   remove(key: string): Promise<void>;
 };
@@ -26,6 +27,28 @@ export type R2Config = {
 /** Signed links stay valid this long: enough to upload a selfie or watch and share a video. */
 const LINK_SECONDS = 15 * 60;
 
+/**
+ * A `Content-Disposition` that saves the file under `name`. Headers are ASCII, so a Hebrew name goes
+ * in `filename*` (RFC 5987) and `filename` holds what is left of it for old browsers.
+ */
+export function attachment(name: string): string {
+  // A title is a user's or the writer's text: no quotes, path separators or line breaks. Lone
+  // surrogates, which `encodeURIComponent` throws on, become U+FFFD.
+  const clean = name
+    .replace(/\p{Cs}/gu, '\ufffd')
+    .replace(/[\p{Cc}"\\/:*?<>|]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const dot = clean.lastIndexOf('.');
+  const extension = dot >= 0 ? clean.slice(dot).replace(/[^\x20-\x7e]/g, '') : '';
+  const stem = (dot >= 0 ? clean.slice(0, dot) : clean).replace(/[^\x20-\x7e]/g, '').trim();
+  const encoded = encodeURIComponent(clean).replace(
+    /['()*]/g,
+    (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `attachment; filename="${stem || 'film'}${extension}"; filename*=UTF-8''${encoded}`;
+}
+
 export function r2Storage(config: R2Config): Storage {
   const s3 = new S3Client({
     region: 'auto',
@@ -38,8 +61,16 @@ export function r2Storage(config: R2Config): Storage {
       getSignedUrl(s3, new PutObjectCommand({ Bucket, Key: key, ContentType: 'image/jpeg' }), {
         expiresIn: LINK_SECONDS,
       }),
-    readUrl: (key) =>
-      getSignedUrl(s3, new GetObjectCommand({ Bucket, Key: key }), { expiresIn: LINK_SECONDS }),
+    readUrl: (key, downloadName) =>
+      getSignedUrl(
+        s3,
+        new GetObjectCommand({
+          Bucket,
+          Key: key,
+          ...(downloadName ? { ResponseContentDisposition: attachment(downloadName) } : {}),
+        }),
+        { expiresIn: LINK_SECONDS },
+      ),
     exists: async (key) => {
       try {
         await s3.send(new HeadObjectCommand({ Bucket, Key: key }));

@@ -10,6 +10,9 @@ import { joinRoutes } from './join.ts';
 import { clientIp, DEFAULT_RATE_LIMITS, rateLimit, type RateLimits } from './limits.ts';
 import type { Storage } from './storage.ts';
 import { revenueCatRoutes } from './revenuecat.ts';
+import type { ShopConfig } from './shop/config.ts';
+import type { ShopRateLimits } from './shop/access.ts';
+import { shopRoutes } from './shop/routes.ts';
 import { legalRoutes } from './legal.ts';
 import { meRoutes, type DeleteAuthUser } from './users.ts';
 import { videoRoutes } from './videos.ts';
@@ -29,6 +32,8 @@ export type AppDeps = {
   supportEmail: string | undefined;
   /** Who is responsible for the data, with a postal address, as the privacy policy must say. */
   dataController: string | undefined;
+  /** The web shop (docs/shop.md). Without it none of its routes exist. */
+  shop?: (ShopConfig & { rateLimits?: Partial<ShopRateLimits>; assetsDir?: string }) | undefined;
 };
 
 /** Requests are small JSON: chat text is capped at a few thousand characters. */
@@ -67,7 +72,12 @@ export function createApp(db: Db, deps: AppDeps) {
   app.use('/join/*', perIp);
   app.use('/m/*', perIp);
   app.route('/', joinRoutes(db, deps.storage, deps.publicUrl));
-  app.route('/', legalRoutes(deps.supportEmail, deps.dataController));
+  app.route('/', legalRoutes(deps.supportEmail, deps.dataController, deps.shop?.seller));
+
+  if (deps.shop) {
+    const { storage, publicUrl, supportEmail } = deps;
+    app.route('/', shopRoutes(db, { ...deps.shop, storage, publicUrl, supportEmail }));
+  }
 
   app.route('/webhooks/revenuecat', revenueCatRoutes(db, deps.revenueCatWebhookAuth));
 

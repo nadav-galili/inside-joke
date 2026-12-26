@@ -25,11 +25,13 @@ export type VideoGenerator = (request: VideoRequest) => Promise<GeneratedVideo>;
 export const VIDEO_MODEL = 'minimax/h3/reference-to-video';
 /** Longest wait for one take. Past it the fal client cancels the request, so a retry pays again. */
 const TAKE_TIMEOUT_MS = 20 * 60_000;
-/** fal's price for this endpoint, checked 16 Oct 2026. Used for cost tracking only. */
+/** fal's price for this endpoint, checked 26 Dec 2026. Used for cost tracking only. */
 const USD_PER_SECOND = 0.05;
+/** What one take costs. */
+export const TAKE_COST_USD = USD_PER_SECOND * VIDEO_SECONDS;
 /**
  * fal keeps generated files on a public URL forever unless told otherwise. The raw take shows the
- * cast's faces, and `finish` downloads it within minutes, so fal deletes it after a day.
+ * cast's faces, and we copy it as soon as it is ready, so fal deletes it after a day.
  */
 const FAL_OUTPUT_LIFETIME = '1d';
 
@@ -80,7 +82,7 @@ export function falVideoGenerator(credentials: string): VideoGenerator {
     if (!video?.url) throw new VideoRequestFailedError(requestId, 'no video in the result');
     return {
       videoUrl: video.url,
-      costUsd: USD_PER_SECOND * VIDEO_SECONDS,
+      costUsd: TAKE_COST_USD,
       model: VIDEO_MODEL,
       requestId: result.requestId,
     };
