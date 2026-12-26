@@ -5,7 +5,7 @@ import { layout } from './layout.ts';
 import { faqList, marquee, ogImageOf, price, sampleFilm, type SoldFilm } from './parts.ts';
 import type { Page, PageContext } from './types.ts';
 
-export function homePage({ locale, publicUrl }: PageContext): Page {
+export function homePage({ locale, publicUrl, locales }: PageContext): Page {
   const s = stringsFor(locale);
   const t = s.home;
   const screen = (id: ShopProductId, words: typeof t.league, film: SoldFilm, eager: boolean) =>
@@ -20,6 +20,7 @@ export function homePage({ locale, publicUrl }: PageContext): Page {
   return layout({
     locale,
     publicUrl,
+    locales,
     path: '/',
     title: t.title,
     description: t.description,

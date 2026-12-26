@@ -1,3 +1,4 @@
+import { SHOP_LOCALES, shopLocaleSchema, type ShopLocale } from '@insidejoke/shared';
 import { shopMailer, type ShopMailer } from './mails.ts';
 import type { Seller } from './pages/index.ts';
 import { payPalPayments, type PayPal, type PayPalConfig } from './paypal.ts';
@@ -17,6 +18,10 @@ export type ShopConfig = {
   adminToken?: string | undefined;
   /** Who sells, as consumer law wants it shown. Always complete when money is real. */
   seller?: Seller | undefined;
+  /** The languages the shop sells in, all of them when unset. An order keeps its own regardless. */
+  locales?: readonly ShopLocale[] | undefined;
+  /** Runs a job again and again, for payments nobody told us about. Unset: never. */
+  schedule?: ((job: () => Promise<void>) => void) | undefined;
 };
 
 const PAYPAL_VARIABLES = [
@@ -67,6 +72,7 @@ function openShop(env: Record<string, string | undefined>, publicUrl: string): S
   }
   return {
     payments,
+    locales: openLocales(env.SHOP_LOCALES),
     testCode,
     seller: {
       name: env.SHOP_SELLER_NAME || undefined,
@@ -78,6 +84,15 @@ function openShop(env: Record<string, string | undefined>, publicUrl: string): S
     sendMail: shopMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM }),
     adminToken: env.SHOP_ADMIN_TOKEN || undefined,
   };
+}
+
+/** English alone unless told otherwise: selling in Hebrew means shekel prices the owner has set. */
+function openLocales(value: string | undefined): ShopLocale[] {
+  const asked = (value || 'en').split(',').map((l) => l.trim());
+  if (!asked.every((l) => shopLocaleSchema.safeParse(l).success)) {
+    throw new NotReady(`SHOP_LOCALES must be a list of ${SHOP_LOCALES.join(', ')}`);
+  }
+  return SHOP_LOCALES.filter((l) => asked.includes(l));
 }
 
 function openPayments(

@@ -54,6 +54,7 @@ import {
 import { PaymentUnavailableError, type PaymentProvider } from './payments.ts';
 import { loggable, newToken, sameSecret } from './secrets.ts';
 import { createSettle, markRefunded } from './settle.ts';
+import { settleMissed } from './settle-missed.ts';
 import { shopStats } from './stats.ts';
 import { payPalWebhook } from './webhook.ts';
 
@@ -79,6 +80,7 @@ const DESCRIPTIONS: Record<ShopProductId, Record<ShopLocale, string>> = {
 
 export function shopRoutes(db: Db, deps: ShopDeps) {
   const { payments, storage, publicUrl } = deps;
+  const locales = deps.locales ?? SHOP_LOCALES;
   const limits = { ...DEFAULT_SHOP_RATE_LIMITS, ...deps.rateLimits };
   const app = new Hono<{ Variables: OrderVariables }>();
   const count = createShopCounter(db);
@@ -107,6 +109,8 @@ export function shopRoutes(db: Db, deps: ShopDeps) {
     },
   });
 
+  deps.schedule?.(() => settleMissed(db, settle));
+
   app.onError((err, c) => {
     const safe = loggable(err);
     console.error(safe);
@@ -119,6 +123,7 @@ export function shopRoutes(db: Db, deps: ShopDeps) {
     publicUrl,
     supportEmail: deps.seller?.email ?? deps.supportEmail,
     seller: deps.seller,
+    locales,
   });
   /** No order says which language to use here, so the browser does. */
   const guessLocale = (c: Context): ShopLocale =>
@@ -134,7 +139,15 @@ export function shopRoutes(db: Db, deps: ShopDeps) {
 
   // Shop pages.
   const perPage = rateLimit(limits.page, clientIp);
-  for (const locale of SHOP_LOCALES) {
+  for (const locale of SHOP_LOCALES.filter((l) => !locales.includes(l))) {
+    // A language we don't sell in: its links still lead to the shop.
+    for (const path of ['', ...Object.values(SHOP_PRODUCTS).map((p) => p.path)]) {
+      app.get(`${prefix(locale)}${path}` || '/', perPage, (c) =>
+        c.redirect(`${prefix(locales[0]!)}${path || '/'}${new URL(c.req.url).search}`, 302),
+      );
+    }
+  }
+  for (const locale of locales) {
     app.get(prefix(locale) || '/', perPage, async (c) => {
       if (isVisit(c)) await count('view:home', sourceOf(c.req.query('from')));
       return c.html(homePage(pageContext(locale)));
@@ -170,7 +183,7 @@ export function shopRoutes(db: Db, deps: ShopDeps) {
   /** Opens an order and its checkout. The price is the shop's, never the browser's. */
   app.post('/shop/api/orders', rateLimit(limits.createOrder, clientIp), async (c) => {
     const body = await readBody(c, newOrderSchema);
-    if (!body) return c.json({ error: 'invalid_body' }, 400);
+    if (!body || !locales.includes(body.locale)) return c.json({ error: 'invalid_body' }, 400);
     let provider: PaymentProvider | undefined = payments.paypal;
     if (body.testCode && deps.testCode) {
       const checked = checkTestCode(c, body.testCode);

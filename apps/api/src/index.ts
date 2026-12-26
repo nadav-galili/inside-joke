@@ -8,10 +8,18 @@ import { shopFromEnv } from './shop/config.ts';
 import { withoutSecrets } from './shop/secrets.ts';
 import { r2Storage } from './storage.ts';
 
+/** How often to look for payments that no return or event told us about. */
+const MISSED_PAYMENTS_MS = 3 * 60_000;
+
 function required(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`${name} is required`);
   return value;
+}
+
+/** Each round starts a while after the last one ended, so a slow one is never overtaken. */
+function repeat(job: () => Promise<void>): void {
+  setTimeout(() => void job().finally(() => repeat(job)), MISSED_PAYMENTS_MS).unref();
 }
 
 if (process.env.SENTRY_DSN) {
@@ -47,7 +55,7 @@ const app = createApp(db, {
   },
   supportEmail: process.env.SUPPORT_EMAIL,
   dataController: process.env.DATA_CONTROLLER,
-  shop: shop ?? undefined,
+  shop: shop ? { ...shop, schedule: repeat } : undefined,
 });
 serve({ fetch: app.fetch, port, hostname: '0.0.0.0' }, (info) => {
   const payments = !shop ? 'off' : shop.payments.paypal ? 'paypal' : 'test';

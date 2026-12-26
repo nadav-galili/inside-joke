@@ -19,6 +19,7 @@ import { eq, sql } from 'drizzle-orm';
 import { createApp, type AppDeps } from '../../app.ts';
 import type { Storage } from '../../storage.ts';
 import type { ShopRateLimits } from '../access.ts';
+import type { ShopConfig } from '../config.ts';
 import type { ShopMailer } from '../mails.ts';
 import { payPalPayments } from '../paypal.ts';
 import { testPayments } from '../test-pay.ts';
@@ -62,6 +63,8 @@ type Options = {
   adminToken?: string | undefined;
   testCode?: string;
   assetsDir?: string;
+  locales?: ShopConfig['locales'];
+  schedule?: ShopConfig['schedule'];
 };
 
 /** The whole API with a shop on it, a fake R2, a fake PayPal and a mailbox. */
@@ -96,6 +99,8 @@ export function testShop(db: Db, options: Options = {}) {
             ? { test: payPalPayments(TEST_PAYPAL, paypal.send, 'test') }
             : { test: testPayments(PUBLIC_URL) },
       testCode: options.testCode,
+      locales: options.locales,
+      schedule: options.schedule,
       sendMail: options.sendMail ?? (async (mail) => void mails.push(mail)),
       adminToken: 'adminToken' in options ? options.adminToken : ADMIN_TOKEN,
       rateLimits: { ...NO_LIMITS, ...options.rateLimits },
