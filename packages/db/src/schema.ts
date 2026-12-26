@@ -126,6 +126,8 @@ export const orders = pgTable('orders', {
   /** The payment itself, which a refund names. */
   providerPaymentId: text('provider_payment_id').unique(),
   payerCountry: text('payer_country'),
+  /** The payer's state, when the provider tells it: US sales tax rules count orders per state. */
+  payerRegion: text('payer_region'),
   source: text('source'),
   userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
   groupId: uuid('group_id').references(() => groups.id, { onDelete: 'set null' }),

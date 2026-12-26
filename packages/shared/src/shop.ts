@@ -33,8 +33,14 @@ export type ShopProduct = {
   id: ShopProductId;
   /** The page it is sold on: `/league`, and `/he/league` in Hebrew. */
   path: string;
+  /** The English shop's price, in cents. */
   priceCents: number;
   currency: 'USD';
+  /**
+   * The Hebrew shop's price, in agorot, VAT included. Israeli law lets a shop show a consumer only
+   * the full price, and only in shekels.
+   */
+  ilsAgorot: number;
   /** The films in one order, in the order they are shown. */
   films: { kind: FilmKind; scenes: number; defaultStyle: VideoStyle }[];
 };
@@ -45,6 +51,7 @@ export const SHOP_PRODUCTS: Record<ShopProductId, ShopProduct> = {
     path: '/league',
     priceCents: 1499,
     currency: 'USD',
+    ilsAgorot: 4900,
     films: [
       { kind: 'champion', scenes: 1, defaultStyle: 'action_trailer_80s' },
       { kind: 'loser', scenes: 1, defaultStyle: 'nature_documentary' },
@@ -56,14 +63,31 @@ export const SHOP_PRODUCTS: Record<ShopProductId, ShopProduct> = {
     path: '/birthday',
     priceCents: 4900,
     currency: 'USD',
+    ilsAgorot: 15900,
     films: [{ kind: 'birthday', scenes: 3, defaultStyle: 'nature_documentary' }],
   },
 };
 
-/** `$14.99`, `$49`. */
-export function formatPrice(product: Pick<ShopProduct, 'priceCents'>): string {
-  const dollars = product.priceCents / 100;
-  return `$${Number.isInteger(dollars) ? dollars : dollars.toFixed(2)}`;
+export type ShopCurrency = 'USD' | 'ILS';
+
+/** What an order from this language's shop costs: the amount to charge, in hundredths. */
+export function priceIn(
+  product: Pick<ShopProduct, 'priceCents' | 'ilsAgorot'>,
+  locale: ShopLocale,
+): { cents: number; currency: ShopCurrency } {
+  return locale === 'he'
+    ? { cents: product.ilsAgorot, currency: 'ILS' }
+    : { cents: product.priceCents, currency: 'USD' };
+}
+
+/** `$14.99`, `$49`, `₪159`. */
+export function formatPrice(
+  product: Pick<ShopProduct, 'priceCents' | 'ilsAgorot'>,
+  locale: ShopLocale = 'en',
+): string {
+  const { cents, currency } = priceIn(product, locale);
+  const amount = cents / 100;
+  return `${currency === 'ILS' ? '₪' : '$'}${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
 }
 
 /**
