@@ -1,0 +1,132 @@
+.buy {
+  display: grid;
+  gap: 18px;
+  padding-top: 4px;
+}
+.buy-films > * {
+  width: min(84%, 300px);
+  margin-inline: auto;
+}
+.solo {
+  width: min(68%, 260px) !important;
+}
+.words p {
+  margin-top: 10px;
+  color: var(--dust);
+}
+form {
+  display: grid;
+  gap: 16px;
+  margin-top: 22px;
+}
+.buy-films .samples-note {
+  margin-top: 10px;
+  text-align: center;
+}
+.hint {
+  margin-top: 6px;
+}
+.error:empty {
+  display: none;
+}
+form .check {
+  margin-block: -4px;
+}
+.after {
+  margin-top: 60px;
+}
+.after h2 {
+  margin-bottom: 22px;
+}
+.more-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+/* Always one tap from the form, until the form itself is on screen. */
+.to-form {
+  position: fixed;
+  z-index: 5;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 10px 20px calc(10px + env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, var(--velvet) 34%);
+  transition: opacity 0.15s;
+}
+.to-form.away {
+  visibility: hidden;
+  opacity: 0;
+}
+@media (max-width: 859px) {
+  .buy-form h1 {
+    font-size: clamp(25px, 7vw, 34px);
+  }
+  .buy.single {
+    grid-template-columns: 43% 1fr;
+    align-items: start;
+  }
+  .single .buy-sign,
+  .single form {
+    grid-column: 1 / -1;
+  }
+  .single .buy-form,
+  .single .buy-films {
+    display: contents;
+  }
+  .single .solo {
+    grid-column: 1;
+    width: 100% !important;
+  }
+  .single .words {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .single .words h1 {
+    font-size: clamp(22px, 6.2vw, 30px);
+  }
+  .single .words p {
+    font-size: 16px;
+  }
+  .single .samples-note {
+    grid-column: 1 / -1;
+    margin-top: -8px;
+  }
+  .single form {
+    margin-top: 4px;
+  }
+  .single .sound .word {
+    display: none;
+  }
+}
+@media (min-width: 860px) {
+  .to-form {
+    display: none;
+  }
+  .buy {
+    grid-template: 'films sign' auto 'films form' 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px 64px;
+    padding-top: 20px;
+  }
+  .buy-sign {
+    grid-area: sign;
+  }
+  .buy-films {
+    grid-area: films;
+  }
+  .buy-films > * {
+    width: 100%;
+  }
+  .solo {
+    width: 76% !important;
+  }
+  .buy-form {
+    grid-area: form;
+  }
+  .buy-form h1 {
+    font-size: 36px;
+  }
+  .after {
+    max-width: 720px;
+    margin-top: 80px;
+  }
+}

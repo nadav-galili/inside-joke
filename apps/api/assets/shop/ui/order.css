@@ -1,0 +1,126 @@
+#app {
+  display: flex;
+  flex-direction: column;
+  gap: 52px;
+  margin-top: 28px;
+}
+#app > :empty {
+  display: none;
+}
+section > * + * {
+  margin-top: 14px;
+}
+section > h2 + * {
+  margin-top: 8px;
+}
+section > h3 {
+  margin-top: 30px;
+}
+.error:empty {
+  display: none;
+}
+.keep {
+  padding: 18px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 14px;
+}
+.started .keep,
+.started #cast {
+  order: 1;
+}
+.started .leave {
+  order: 2;
+}
+.send > * + * {
+  margin-top: 10px;
+}
+.bubble {
+  position: relative;
+  padding: 13px 16px;
+  border-radius: 16px;
+  border-end-end-radius: 3px;
+  background: #d9f5cf;
+  color: #14240f;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 0;
+  padding: 0;
+  list-style: none;
+}
+.members .in,
+.members .out {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--raised);
+}
+.members .in::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bulb);
+  box-shadow: 0 0 8px var(--bulb);
+}
+.members .out {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.action {
+  padding: 20px;
+  border-radius: 16px;
+  background: var(--card);
+}
+.action ul {
+  margin-bottom: 0;
+  padding-inline-start: 20px;
+  color: var(--dust);
+}
+.action li + li {
+  margin-top: 6px;
+}
+.action b {
+  color: var(--cream);
+}
+.leave {
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.confirm {
+  padding: 16px;
+  border-radius: 14px;
+  background: #3f1620;
+}
+.confirm > * + * {
+  margin-top: 14px;
+}
+.notice {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #ffe9c4;
+  color: #35200a;
+}
+.receipt {
+  margin-top: 40px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+.receipt .facts > div {
+  grid-template-columns: 116px 1fr;
+}
+.receipt h2 {
+  margin-bottom: 12px;
+}

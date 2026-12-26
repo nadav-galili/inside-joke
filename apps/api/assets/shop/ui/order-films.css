@@ -1,0 +1,263 @@
+.film-part {
+  margin-top: 30px;
+}
+.section-head[hidden] + .film-part {
+  margin-top: 0;
+}
+.film-part > h3 {
+  margin-bottom: 12px;
+  font-size: 23px;
+}
+.section-head > * + * {
+  margin-top: 8px;
+}
+.film-part + .film-part {
+  margin-top: 34px;
+  padding-top: 30px;
+  border-top: 1px solid var(--line);
+}
+.brief > * + *,
+.film-part > div > div > * + * {
+  margin-top: 14px;
+}
+.brief > .field + textarea {
+  margin-top: 0;
+}
+.prompts,
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.brief > .prompts {
+  margin-top: 8px;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset p {
+  flex-basis: 100%;
+}
+.people > * + * {
+  margin-top: 16px;
+}
+legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+legend .muted {
+  font-weight: 400;
+}
+.prompt {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 12px;
+  background: none;
+  color: var(--dust);
+  font: 15px/1.2 var(--body);
+  cursor: pointer;
+}
+.prompt:hover {
+  color: var(--cream);
+}
+.chip {
+  position: relative;
+  cursor: pointer;
+}
+.chip span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  background: var(--raised);
+  line-height: 1.2;
+}
+.chip input:checked + span {
+  background: var(--cream);
+  color: var(--ink);
+  font-weight: 600;
+}
+.chip input:disabled + span {
+  cursor: default;
+}
+.chip input:focus-visible + span {
+  outline: 3px solid var(--bulb);
+  outline-offset: 2px;
+}
+.genres {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.genres legend {
+  grid-column: 1 / -1;
+}
+.genres .chip span {
+  height: 100%;
+  min-height: 50px;
+  padding-inline: 12px;
+  font-size: 16px;
+}
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.dot.action_trailer_80s {
+  background: #ff6a2b;
+}
+.dot.nature_documentary {
+  background: #3fae70;
+}
+.dot.telenovela {
+  background: #ff5fa2;
+}
+.dot.sports_commentary {
+  background: #4fa8ff;
+}
+/* The screenplay page. */
+.paper {
+  padding: 24px 18px 22px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px/1.45 'Courier Prime',
+    'Courier New',
+    Courier,
+    monospace;
+}
+.paper > * + * {
+  margin-top: 14px;
+}
+.script-title {
+  font: 800 25px/1.15 var(--display);
+  text-align: center;
+}
+.cast-line {
+  margin-top: 4px;
+  text-align: center;
+}
+.paper h4 {
+  margin: 28px 0 0;
+  padding-top: 14px;
+  border-top: 2px solid var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+.action[dir='auto'] {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ink-soft);
+}
+.speech {
+  margin-inline: 6%;
+}
+.speaker {
+  font-weight: 700;
+  text-align: center;
+}
+.speech .key {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink-soft);
+  font: 13px/1.3 var(--body);
+}
+.paper textarea {
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 9px 10px;
+  border: 1.5px solid #a58d7b;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+  overflow: hidden;
+}
+.paper textarea:focus {
+  outline-color: var(--red);
+}
+.btn.quiet.ink {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+.wait {
+  padding: 26px 20px;
+  border-radius: 16px;
+  background: var(--card);
+  text-align: center;
+}
+.bulbs {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.bulbs i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--bulb);
+  animation: bulb 1.35s infinite;
+}
+.bulbs i:nth-child(3n + 2) {
+  animation-delay: 0.45s;
+}
+.bulbs i:nth-child(3n) {
+  animation-delay: 0.9s;
+}
+@keyframes bulb {
+  0%,
+  40% {
+    opacity: 1;
+    box-shadow: 0 0 12px var(--bulb);
+  }
+  55%,
+  100% {
+    opacity: 0.25;
+  }
+}
+.screen {
+  position: relative;
+  width: min(100%, 380px);
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0c060a;
+}
+.screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.stale {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  padding: 24px;
+  background: #0c060a;
+  text-align: center;
+}
+.film-title {
+  font: 800 21px/1.2 var(--display);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bulbs i {
+    animation: none;
+  }
+}
+.dot {
+  flex: none;
+}

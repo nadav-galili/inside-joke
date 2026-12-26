@@ -1,9 +1,10 @@
+import type { ShopLocale } from '@insidejoke/shared';
 import { html } from 'hono/html';
 
 /** The plain, phone-sized layout of the public web pages: invites, manage links and legal. */
-export const page = (title: string, body: ReturnType<typeof html>) =>
+export const page = (title: string, body: ReturnType<typeof html>, locale: ShopLocale = 'en') =>
   html`<!doctype html>
-    <html lang="en">
+    <html lang="${locale}" dir="${locale === 'he' ? 'rtl' : 'ltr'}">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -55,9 +56,13 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
           }
           a {
             color: var(--bulb);
-            word-break: break-all;
+            overflow-wrap: anywhere;
           }
-          label {
+          li + li {
+            margin-top: 8px;
+          }
+          label,
+          .field {
             display: block;
             margin: 24px 0 8px;
             font:
@@ -80,7 +85,7 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
           input[type='text']:focus {
             border-color: var(--bulb);
           }
-          .visually-hidden {
+          .sr {
             position: absolute;
             width: 1px;
             height: 1px;
@@ -97,7 +102,6 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
             display: grid;
             place-items: center;
             overflow: hidden;
-            cursor: pointer;
             font:
               15px/1.3 -apple-system,
               system-ui,
@@ -110,9 +114,28 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
           .shot:has(img:not([hidden])) {
             border: 4px solid var(--bulb);
           }
-          .shot:focus-within {
+          label.btn {
+            position: relative;
+            margin: 14px 0 0;
+            padding: 16px;
+            font: 800 16px/1.2 var(--display);
+            letter-spacing: 0;
+            text-transform: none;
+            text-align: center;
+            color: var(--on-bulb);
+            background: var(--bulb);
+            border-radius: 18px;
+            cursor: pointer;
+          }
+          label.btn.quiet {
+            margin-top: 10px;
+            color: var(--cream);
+            background: transparent;
+            border: 1px solid var(--line);
+          }
+          label.btn:focus-within {
             outline: 2px solid var(--cream);
-            outline-offset: 4px;
+            outline-offset: 3px;
           }
           img.preview {
             width: 100%;
@@ -144,7 +167,7 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
           }
           .check ul {
             margin: 8px 0 0;
-            padding-left: 18px;
+            padding-inline-start: 18px;
             color: var(--dust);
           }
           button {
@@ -190,6 +213,21 @@ export const page = (title: string, body: ReturnType<typeof html>) =>
           }
           button:disabled {
             opacity: 0.5;
+          }
+          .facts {
+            display: grid;
+            gap: 6px;
+          }
+          .facts > div {
+            display: grid;
+            grid-template-columns: 100px 1fr;
+            gap: 12px;
+          }
+          .facts dt {
+            color: var(--dust);
+          }
+          .facts dd {
+            margin: 0;
           }
           .muted {
             color: var(--dust);

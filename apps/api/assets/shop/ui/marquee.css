@@ -1,0 +1,76 @@
+/* The changeable-letter sign over a cinema door: every page hangs its news on it. */
+.marquee {
+  position: relative;
+  padding: 15px;
+  border-radius: 10px;
+  background: #4d0f1c;
+  box-shadow:
+    0 0 0 2px #7a2433,
+    0 18px 60px -22px rgb(255 181 61 / 55%);
+  container-type: inline-size;
+}
+.marquee::before,
+.marquee::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, #fff3d0 0 1.6px, #ffb53d 2.4px 3px, transparent 3.8px) 0 0 /
+    15px 15px round;
+}
+.marquee::after {
+  background-image: radial-gradient(circle, #ffb53d 0 6px, transparent 7.5px);
+  background-size: 30px 30px;
+  opacity: 0.18;
+  animation: chase 1.6s steps(2, jump-none) infinite;
+}
+@keyframes chase {
+  to {
+    background-position: 15px 15px;
+  }
+}
+.sign {
+  position: relative;
+  z-index: 1;
+  padding: 8px 14px 10px;
+  border-radius: 2px;
+  background: linear-gradient(#fffaf0, #fdeccb);
+  box-shadow: inset 0 0 26px rgb(255 181 61 / 45%);
+  color: #1b100d;
+  font-family: Marquee, 'Arial Narrow', Impact, sans-serif;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.sign > span {
+  display: block;
+  padding-block: 0.06em 0.02em;
+  border-bottom: 1.5px solid rgb(43 29 26 / 22%);
+  font-size: clamp(30px, calc(225cqi / var(--n, 14)), 84px);
+  line-height: 0.98;
+  overflow-wrap: anywhere;
+}
+.sign > span:last-child {
+  border-bottom: 0;
+}
+.sign .low {
+  font-size: clamp(24px, calc(150cqi / var(--n, 14)), 42px);
+}
+.sign .red {
+  color: var(--red);
+}
+.sign .low.split {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.busy .marquee::after,
+.marquee.busy::after {
+  opacity: 0.6;
+  animation-duration: 0.9s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee::after {
+    animation: none;
+  }
+}
