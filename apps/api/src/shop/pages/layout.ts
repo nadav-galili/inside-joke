@@ -10,6 +10,8 @@ export type Layout = {
   description?: string;
   /** The page's English path, when it has a twin in the other language and may be indexed. */
   path?: string;
+  /** The languages the page exists in; both when unset. */
+  locales?: readonly ShopLocale[] | undefined;
   /** Absolute, for link previews. */
   publicUrl?: string;
   ogImage?: string;
@@ -35,7 +37,8 @@ export function layout(o: Layout): Page {
   const s = stringsFor(locale).common;
   const other: ShopLocale = locale === 'he' ? 'en' : 'he';
   const url = (l: ShopLocale) => `${publicUrl}${localPath(l, o.path ?? '/')}`;
-  const switchTo = o.path ? localPath(other, o.path) : o.otherHref;
+  const hasTwin = !o.locales || o.locales.includes(other);
+  const switchTo = o.path ? hasTwin && localPath(other, o.path) : o.otherHref;
   return html`<!doctype html>
     <html lang="${locale}" dir="${locale === 'he' ? 'rtl' : 'ltr'}">
       <head>
@@ -46,9 +49,12 @@ export function layout(o: Layout): Page {
         ${o.description ? html`<meta name="description" content="${o.description}" />` : ''}
         ${
           o.path
-            ? html`<link rel="canonical" href="${url(locale)}" />
-                <link rel="alternate" hreflang="en" href="${url('en')}" />
-                <link rel="alternate" hreflang="he" href="${url('he')}" />`
+            ? html`<link rel="canonical" href="${url(locale)}" /> ${
+                  hasTwin
+                    ? html`<link rel="alternate" hreflang="en" href="${url('en')}" />
+                        <link rel="alternate" hreflang="he" href="${url('he')}" />`
+                    : ''
+                }`
             : html`<meta name="robots" content="noindex" />`
         }
         <meta property="og:site_name" content="Inside Joke" />

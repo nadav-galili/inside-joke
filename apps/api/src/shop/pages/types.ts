@@ -10,6 +10,8 @@ export type PageContext = {
   publicUrl: string;
   supportEmail: string | undefined;
   seller?: Seller | undefined;
+  /** The languages the shop sells in; all of them when unset. */
+  locales?: readonly ShopLocale[] | undefined;
 };
 
 /** Who sells, as consumer law wants it shown before paying. Only what is known is printed. */

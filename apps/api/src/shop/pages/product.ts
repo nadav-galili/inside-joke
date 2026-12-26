@@ -28,6 +28,7 @@ export function productPage(
   return layout({
     locale,
     publicUrl,
+    locales: ctx.locales,
     path: SHOP_PRODUCTS[product].path,
     title: fmt(p.title, { price: cost }),
     description: p.description,
