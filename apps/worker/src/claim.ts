@@ -1,36 +1,50 @@
-import { generationJobs, users, videos, type Db } from '@insidejoke/db';
+import { generationJobs, orders, users, videos, type Db } from '@insidejoke/db';
 import { and, eq, sql } from 'drizzle-orm';
 
 export type ClaimedJob = typeof generationJobs.$inferSelect;
 
 /**
- * Takes the oldest due job and marks it running. `SKIP LOCKED` lets several worker replicas poll
- * the same table without two of them taking one job. The row is read back through Drizzle so its
- * timestamps come back as dates, not the strings a raw query returns.
+ * Paying customers' work: every job of a web order, filming and finishing a bought video, and
+ * scripts for someone holding a credit. An order from the pretend payment page brought no money,
+ * so it counts as free: that page must not be a way around the spend breaker.
+ */
+const isPaidWork = sql`exists (
+  select 1 from ${videos}
+  join ${users} on ${users.id} = ${videos.creatorId}
+  left join ${orders} on ${orders.id} = ${videos.orderId}
+  where ${videos.id} = ${generationJobs.videoId} and (
+    ${orders.provider} <> 'test'
+    or (${orders.id} is null and ${generationJobs.step} in ('video', 'finish') and not ${videos.watermarked})
+    or (${orders.id} is null and ${generationJobs.step} = 'script' and ${users.videoCredits} > 0)
+  )
+)`;
+
+/** One claim in this many takes the longest-waiting job, paid or not, so free ones never starve. */
+const FAIR_EVERY = 4;
+/** The turn a worker gives its nth claim. */
+export const isFairTurn = (n: number) => n % FAIR_EVERY === 0;
+
+/**
+ * Takes a due job and marks it running: paying customers' first, then the longest-waiting. With
+ * `fair` only the wait counts. `SKIP LOCKED` lets several workers poll the same table without two
+ * of them taking one job. The row is read back through Drizzle so its timestamps come back as
+ * dates, not the strings a raw query returns.
  *
- * With `paidOnly`, only paying customers' work is taken: filming and finishing a bought video, and
- * scripts for someone holding a credit. That is what the spend breaker keeps going.
+ * With `paidOnly`, only paying customers' work is taken. That is what the spend breaker keeps going.
  */
 export async function claimNextJob(
   db: Db,
-  { paidOnly = false }: { paidOnly?: boolean } = {},
+  { paidOnly = false, fair = false }: { paidOnly?: boolean; fair?: boolean } = {},
 ): Promise<ClaimedJob | null> {
-  const paidFilter = paidOnly
-    ? sql`and exists (
-        select 1 from ${videos} join ${users} on ${users.id} = ${videos.creatorId}
-        where ${videos.id} = ${generationJobs.videoId} and (
-          (${generationJobs.step} in ('video', 'finish') and not ${videos.watermarked})
-          or (${generationJobs.step} = 'script' and ${users.videoCredits} > 0)
-        )
-      )`
-    : sql``;
+  const paidFilter = paidOnly ? sql`and ${isPaidWork}` : sql``;
+  const paidFirst = fair || paidOnly ? sql`` : sql`${isPaidWork} desc,`;
   const claimed = await db.execute<{ id: string }>(sql`
     update ${generationJobs}
     set status = 'running', attempts = attempts + 1, updated_at = now()
     where id = (
       select id from ${generationJobs}
       where status = 'queued' and run_after <= now() ${paidFilter}
-      order by run_after
+      order by ${paidFirst} run_after
       for update skip locked
       limit 1
     )

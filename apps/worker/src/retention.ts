@@ -1,5 +1,6 @@
 import { faces, users, videos, type Db } from '@insidejoke/db';
 import { and, eq, isNotNull, isNull, lt, ne } from 'drizzle-orm';
+import { takesInUse, TAKES_PREFIX } from './raw-takes.ts';
 import type { Storage } from './storage.ts';
 
 /** How long pasted chat text is kept for a script nobody approved (privacy policy). */
@@ -15,17 +16,20 @@ const SWEPT_PREFIXES = ['faces/', 'videos/'];
 const MAX_ORPHANS_WITHOUT_CHECK = 5;
 
 const hoursAgo = (now: Date, hours: number) => new Date(now.getTime() - hours * 3600_000);
+export const daysAgo = (now: Date, days: number) => hoursAgo(now, days * 24);
 
 export type SweepResult = {
   chatTextCleared: number;
   scriptsCleared: number;
   objectsRemoved: number;
+  takesRemoved: number;
 };
 
 /**
  * Deletes personal data the app no longer needs: chat text of scripts left unapproved, the script
  * of a deleted video, and any selfie or video file in R2 that no live row uses (a removed friend's
- * selfie, an abandoned upload, a file left behind by a failed deletion).
+ * selfie, an abandoned upload, a file left behind by a failed deletion). A raw take goes a day
+ * after it was filmed, once its film is ready or won't be made.
  */
 export async function sweepExpiredData(
   db: Db,
@@ -35,9 +39,7 @@ export async function sweepExpiredData(
   const chat = await db
     .update(videos)
     .set({ inputText: null })
-    .where(
-      and(isNotNull(videos.inputText), lt(videos.createdAt, hoursAgo(now, CHAT_TEXT_DAYS * 24))),
-    )
+    .where(and(isNotNull(videos.inputText), lt(videos.createdAt, daysAgo(now, CHAT_TEXT_DAYS))))
     .returning({ id: videos.id });
   const scripts = await db
     .update(videos)
@@ -77,7 +79,17 @@ export async function sweepExpiredData(
     throw new SweepTooLargeError(orphans.length, listed);
   }
   for (const key of orphans) await storage.remove(key);
+  // Every raw take ends up unused, so these say nothing about a wrong database and are left out of
+  // the check above.
+  const keptTakes = await takesInUse(db);
+  let takesRemoved = 0;
+  for await (const take of storage.list(TAKES_PREFIX)) {
+    if (keptTakes.has(take.key) || take.modifiedAt > cutoff) continue;
+    await storage.remove(take.key);
+    takesRemoved++;
+  }
   return {
+    takesRemoved,
     chatTextCleared: chat.length,
     scriptsCleared: scripts.length,
     objectsRemoved: orphans.length,

@@ -1,4 +1,4 @@
-import { faces, videos } from '@insidejoke/db';
+import { faces, generationJobs, videos } from '@insidejoke/db';
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { SweepTooLargeError, sweepExpiredData } from './retention.ts';
@@ -78,6 +78,33 @@ describe.skipIf(!testDbUrl)('sweepExpiredData', () => {
 
     expect(removed.sort()).toEqual([abandoned, removedFace].sort());
     expect(result.objectsRemoved).toBe(2);
+  });
+
+  it('removes raw takes a day after filming, unless their film is still being made', async () => {
+    // The takes of films whose rows are gone outnumber the rest, which must not stop the sweep.
+    const takeOf = async (status: 'generating' | 'ready' | 'failed') => {
+      const { video } = await seedVideo(db);
+      await db.update(videos).set({ status }).where(eq(videos.id, video.id));
+      const r2Key = `takes/${video.id}/${crypto.randomUUID()}.mp4`;
+      await db
+        .insert(generationJobs)
+        .values({ videoId: video.id, step: 'video', status: 'done', output: { r2Key } });
+      return r2Key;
+    };
+    const [waiting, ready, failed, fresh] = [
+      await takeOf('generating'),
+      await takeOf('ready'),
+      await takeOf('failed'),
+      await takeOf('ready'),
+    ];
+    const lost = Array.from({ length: 8 }, () => `takes/${crypto.randomUUID()}/x.mp4`);
+    const { storage, removed } = fakeBucket({
+      ...Object.fromEntries([waiting, ready, failed, ...lost].map((key) => [key, daysAgo(2)])),
+      [fresh]: new Date(),
+    });
+    const result = await sweepExpiredData(db, storage);
+    expect(removed.sort()).toEqual([ready, failed, ...lost].sort());
+    expect(result.takesRemoved).toBe(10);
   });
 
   it('refuses to empty a bucket the database knows nothing about', async () => {

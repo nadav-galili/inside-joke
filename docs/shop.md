@@ -67,4 +67,4 @@ country is read after they approve and before the money is taken.
 - Text is deleted when the buyer presses "Film it", and after 7 days otherwise. The API never returns it.
 - Genres only. No real films, teams, leagues, logos or players: not in our copy, not in prompts.
 - If anyone in a film removes it, it is gone for everyone at once, from both pages.
-- Selfies of an order are deleted `SHOP_SELFIE_DAYS` after delivery.
+- Selfies of an order are deleted `SHOP_SELFIE_DAYS` after delivery or their own upload, whichever is later.
